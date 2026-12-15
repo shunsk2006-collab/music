@@ -90,8 +90,12 @@ progress { width:100%; height:10px; accent-color:var(--accent); }
 .barc .bt { flex:1 1 0; min-width:0; white-space:nowrap; overflow:visible; line-height:1.25; }
 /* コード名は、次のコードまでの幅に収まるよう小さくする（iPad の縦向きなど、小節が狭いとき） */
 .barc { container-type:inline-size; }
-.barc .bt b { display:block; font-size:min(19px, max(10px, calc(var(--span, 4) * 24cqw / (var(--len, 4) * .62)))); font-weight:700; letter-spacing:-.01em; }
-.barc .bt small { display:block; font-size:min(12px, max(9px, calc(var(--span, 4) * 24cqw / (var(--slen, 4) * .6)))); color:var(--sub); min-height:15px; }
+/* 文字の大きさは、実際の幅を測って次のコードまでに収まるよう縮める（fitChordNames） */
+.barc .bt b { display:block; width:max-content; font-size:19px; font-weight:700; letter-spacing:-.01em; }
+.barc .bt small { display:block; width:max-content; font-size:12px; color:var(--sub); min-height:15px; }
+/* テンション（(♯9) など）は、譜面でよく書くように小さく右上に */
+.bt .ten { font-size:.66em; font-weight:600; vertical-align:.42em; margin-left:1px; letter-spacing:-.02em; }
+.bt small .ten { font-size:.85em; vertical-align:.25em; }
 .barc .bt.cont b { opacity:.4; font-weight:500; }
 .barc .bt.cont small { opacity:.6; }
 .barc .ticks { display:flex; gap:3px; margin-top:4px; }
@@ -114,6 +118,7 @@ progress { width:100%; height:10px; accent-color:var(--accent); }
 .legend i { font-style:normal; margin-left:6px; }
 .barc.loop { box-shadow:inset 0 -3px 0 var(--wave); }
 .barc.flag .bn::after { content:"  ⚑"; color:var(--accent); font-weight:700; }
+.barc.stagger .bt.low { padding-top:39px; }  /* 混んだ小節: 2つ目ごとのコードを下の段に */
 .barc.pick { outline:2px dashed var(--accent); outline-offset:-2px; }
 #flagList { display:inline-flex; flex-wrap:wrap; gap:4px; }
 .flagchip { display:inline-flex; }
@@ -985,6 +990,13 @@ const chordName = c => !c ? '–' : c.root == null ? 'N.C.' : names()[c.root] + 
 const degreeName = c => c?.root == null ? '' : DEGREE[step(c.root)] + c.quality + (c.bass != null ? '/' + DEGREE[step(c.bass)] : '');
 const chordText = c => $('nameMode').value === 'degree' ? degreeName(c) || chordName(c) : chordName(c);
 const subText = c => $('nameMode').value === 'both' ? degreeName(c) : '';
+// コード名を書き込む。かっこ内のテンションは小さく右上に
+function setChordLabel(el, text) {
+  const k = text.indexOf('(');
+  if (k <= 0) { el.textContent = text; return; }
+  el.textContent = text.slice(0, k);
+  el.append(Object.assign(document.createElement('span'), { className: 'ten', textContent: text.slice(k) }));
+}
 // 調の中での役割ごとに色を分ける（調の外の音から始まるコードは灰色）
 // コードの機能: T（トニック）, SD（サブドミナント）, D（ドミナント）, V2（セカンダリードミナント）, X（その他）
 // 長調の度数で判定する（短調の曲も平行長調の度数で表しているので、VIm はトニック）
@@ -1276,7 +1288,55 @@ function renderChart() {
   $('chart').replaceChildren(...frag); $('secStrip').replaceChildren(...nav);
   if (loop) loop = loop.si < ranges.length ? { ...loop } : null;
   showLoop(); showFlags(); showPick();
+  fitChordNames();
 }
+// コード名が次のコードの場所にはみ出すときは、左に空きがあれば少し左へずらし、それでも足りない分だけ文字を小さくする。
+// 1拍ごとにコードが変わる混んだ小節は、コード名を上下2段に互い違いに置き、1つが使える幅を広げる
+function fitChordNames() {
+  const bars = [...document.querySelectorAll('#chart .barc')].map(bar => {
+    const cols = [...bar.querySelectorAll('.bt')];
+    bar.classList.remove('stagger'); cols.forEach(s => s.classList.remove('low'));
+    const chords = [];
+    cols.forEach((s, j) => { if (s.firstChild?.nodeName === 'B') chords.push({ b: s.firstChild, sm: s.lastChild, s, j }); });
+    return { bar, n: cols.length, beatW: (bar.clientWidth - 16) / cols.length, chords };
+  });
+  const all = bars.flatMap(x => x.chords);
+  for (const c of all) c.b.style.fontSize = c.sm.style.fontSize = c.b.style.marginLeft = c.sm.style.marginLeft = '';
+  for (const c of all) { c.bw = c.b.scrollWidth; c.bf = parseFloat(getComputedStyle(c.b).fontSize); c.sw = c.sm.scrollWidth; c.sf = parseFloat(getComputedStyle(c.sm).fontSize); }  // まとめて測る
+  const layout = (x, rows) => {
+    let minF = 99; const plan = [];
+    for (const row of rows) {
+      let prevEnd = -8;
+      row.forEach((c, k) => {
+        const xs = c.j * x.beatW, limit = (row[k + 1] ? row[k + 1].j : x.n) * x.beatW - 6;
+        const shift = c.bw > limit - xs ? Math.max(0, Math.min(c.bw - (limit - xs), xs - prevEnd - 8)) : 0;
+        const room = limit - xs + shift;
+        const bf = c.bw > room ? c.bf * room / c.bw : c.bf, sf = c.sw > room ? c.sf * room / c.sw : c.sf;
+        minF = Math.min(minF, bf);
+        plan.push({ c, shift, bf, sf });
+        prevEnd = xs - shift + Math.min(c.bw, room);
+      });
+    }
+    return { minF, plan };
+  };
+  for (const x of bars) {
+    let p = layout(x, [x.chords]);
+    if (p.minF < 13 && x.chords.length >= 3) {
+      const q = layout(x, [x.chords.filter((_, k) => k % 2 === 0), x.chords.filter((_, k) => k % 2 === 1)]);
+      if (q.minF > p.minF) {
+        p = q; x.bar.classList.add('stagger');
+        x.chords.forEach((c, k) => c.s.classList.toggle('low', k % 2 === 1));
+      }
+    }
+    for (const { c, shift, bf, sf } of p.plan) {
+      if (shift) c.b.style.marginLeft = c.sm.style.marginLeft = -Math.ceil(shift) + 'px';
+      if (bf < c.bf) c.b.style.fontSize = Math.max(10, Math.floor(bf * 10) / 10) + 'px';
+      if (sf < c.sf) c.sm.style.fontSize = Math.max(8, Math.floor(sf * 10) / 10) + 'px';
+    }
+  }
+}let fitTimer = 0;
+new ResizeObserver(() => { clearTimeout(fitTimer); fitTimer = setTimeout(fitChordNames, 60); }).observe($('chart'));  // 画面の向きや幅が変わったら測り直す
+
 function barCell(i, secStart) {
   const b = document.createElement('button'); b.className = 'barc' + (secStart ? ' secstart' : ''); b.dataset.i = i;
   const beats = beatsOf(i);
@@ -1291,9 +1351,9 @@ function barCell(i, secStart) {
     const same = prev && c && prev.start === c.start;
     if (j === 0 || !same) {
       s.innerHTML = '<b></b><small></small>';
-      s.firstChild.textContent = chordText(c); s.firstChild.style.color = chordColor(c);
+      setChordLabel(s.firstChild, chordText(c)); s.firstChild.style.color = chordColor(c);
       if (c?.root != null) s.dataset.ci = chordIndex.get(c);
-      s.lastChild.textContent = subText(c);
+      setChordLabel(s.lastChild, subText(c));
       if (j === 0 && same) s.classList.add('cont');
       texts.push(chordText(c));
     }
@@ -1304,8 +1364,6 @@ function barCell(i, secStart) {
   starts.forEach((j, k) => {
     const s = shown[j], span = (starts[k + 1] ?? shown.length) - j;
     s.style.setProperty('--span', span);
-    s.style.setProperty('--len', Math.max(2, [...s.firstChild.textContent].length));
-    s.style.setProperty('--slen', Math.max(2, [...s.lastChild.textContent].length));
   });
   b.setAttribute('aria-label', `${n === 0 ? '弱起の小節' : n + '小節目'} ${texts.join(' ')}`);
   b.onclick = e => editing ? toggleBoundary(i) : (picking || pickFrom != null || e.shiftKey) ? pickBar(i) : seek(an.bars[i][0] + 0.001);
