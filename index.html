@@ -1495,7 +1495,7 @@ $('source').value = localStorage.source || 'imported';
 function applySource() {
   const imp = ai.imported, use = imp && $('source').value === 'imported';
   $('sourceBox').hidden = !imp;
-  an = use ? { ...ai, key: imp.key || ai.key, pickup: imp.pickup, bars: imp.bars, chords: imp.chords, sections: imp.sections, usingImport: true }
+  an = use ? { ...ai, key: imp.key || ai.key, pickup: imp.pickup, bars: imp.bars, chords: imp.chords, sections: imp.sections, beats: imp.beats || ai.beats, usingImport: true }
            : { ...ai, usingImport: false };
   renderChart(); drawAll();
 }
@@ -1517,7 +1517,11 @@ $('importOk').onclick = async e => {
     $('source').value = localStorage.source = 'imported';
     applySource();
     $('importBox').close();
-    say(`「${r.source || 'コード譜'}」を取り込みました（${r.bar_count}小節）。AIの分析との根音の一致は ${r.agreement}% です。` + (r.agreement < 50 ? '一致が低いので、別の曲や別の録音のページかもしれません。' : '') + (r.modulations ? '途中で転調する曲ですが、キーは最初のものだけを使っています。' : ''));
+    if (r.click_updated) await openSong(song, true);  // 作り直したクリックを読み込む
+    say(`「${r.source || 'コード譜'}」を取り込みました（${r.bar_count}小節）。AIの分析との根音の一致は ${r.agreement}% です。` + (r.agreement < 50 ? '一致が低いので、別の曲や別の録音のページかもしれません。' : '') + (r.modulations ? '途中で転調する曲ですが、キーは最初のものだけを使っています。' : '')
+      + (r.covered != null && r.covered < 0.6 ? '音源の一部にしか位置を合わせられませんでした。録音の長さや版が違うかもしれません。' : '')
+      + (r.gaps ? `途中で `+r.gaps+` か所、録音の時間のずれ（止まった・飛んだ所）を見つけて合わせました。` : '')
+      + (r.click_updated ? 'クリックも新しい譜面に合わせて作り直しました。' : ''));
   } catch (err) { $('importError').className = 'error'; $('importError').textContent = err.message; $('importError').hidden = false; }
   $('importOk').disabled = false;
 };
@@ -1664,13 +1668,14 @@ $('clickRemove').onclick = async () => {
   lock(false);
 };
 $('packMake').onclick = async () => {
-  lock(true); say('iPad 用のファイルを作っています（1分ほどかかります）…');
+  lock(true); say('iPad 用のファイルを作っています（クリックも作り直します。1分ほどかかります）…');
   try {
     await saveNow();
-    const r = await call(api('/pack'), 'POST', { flags });
+    const r = await call(api('/pack'), 'POST', { flags, source: an?.usingImport === false ? 'ai' : 'imported' });
     const a = Object.assign(document.createElement('a'), { href: fileUrl(r.file, true), download: r.file });
     document.body.append(a); a.click(); a.remove();
-    say(`iPad 用のファイル（${r.size_mb}MB）を保存しました。AirDrop や Box で iPad に送り、iPad の練習ページの「曲を追加」から読み込んでください。アプリ内の保管場所: ${r.folder}`);
+    await openSong(song, true);
+    say(`iPad 用のファイル（クリック入り、${r.size_mb}MB）を保存しました。AirDrop や Box で iPad に送り、iPad の練習ページの「曲を追加」から読み込んでください。アプリ内の保管場所: ${r.folder}`);
   } catch (e) { say(e.message, true); }
   lock(false);
 };
