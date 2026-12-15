@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音源分離アプリ</title>
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="練習">
+<style>
+:root { color-scheme:light dark; --bg:#fbfbfa; --panel:#fff; --fg:#1f2328; --sub:#5f6771; --line:#d9dde2; --btn:#f1f2f4; --accent:#b83a0b; --on:#fff; --warn:#b42318; --wave:#2f6f8f; --off:#c3c8ce; --now:#fdeee6; --sel:#2f6f8f22;
+  --fT:#1d64b0; --fSD:#2a7a2e; --fD:#c42b2b; --fV2:#b85400; --fX:#7b3fd1; --cell:#f5f6f8; }
+@media (prefers-color-scheme:dark) { :root { --bg:#141519; --panel:#1b1d22; --fg:#e8eaed; --sub:#a3a9b1; --line:#353941; --btn:#282b32; --accent:#fb923c; --on:#1b1207; --warn:#ff9a8d; --wave:#6fb7d6; --off:#4a4f58; --now:#3a2618; --sel:#6fb7d633;
+  --fT:#6cb6ff; --fSD:#7fd67f; --fD:#ff7676; --fV2:#ffad5c; --fX:#c49bff; --cell:#22252b; } }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0 auto; max-width:1500px; padding:16px 20px 40px; background:var(--bg); color:var(--fg); font:14px/1.5 "Yu Gothic UI","Meiryo",system-ui,sans-serif; }
+h1 { font-size:18px; margin:0; }
+button, select, .btn, input[type=text] { font:inherit; color:var(--fg); background:var(--btn); border:1px solid var(--line); border-radius:6px; padding:6px 12px; }
+button, .btn, select { cursor:pointer; }
+button, .btn { white-space:nowrap; text-decoration:none; }
+button:disabled, select:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+button.primary, button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on); }
+input[type=range] { width:100%; min-width:0; accent-color:var(--accent); margin:0; }
+input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
+label.check { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }
+.num { font-variant-numeric:tabular-nums; color:var(--sub); white-space:nowrap; font-size:12px; }
+.sub { color:var(--sub); }
+.error { color:var(--warn); }
+.chordfont { font-family:"Segoe UI","Segoe UI Symbol","Yu Gothic UI",sans-serif; }
+header { display:flex; flex-wrap:wrap; align-items:end; gap:8px 28px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+header h1 { padding-bottom:10px; }
+[role=tablist] { display:flex; gap:4px; }
+[role=tab] { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; padding:8px 14px; color:var(--sub); }
+[role=tab][aria-selected=true] { color:var(--fg); border-color:var(--accent); font-weight:600; }
+.bar { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; }
+
+/* 分離タブ */
+#split-tab { max-width:760px; }
+#drop { display:block; width:100%; white-space:normal; padding:34px 16px; border:2px dashed var(--line); border-radius:10px; background:var(--panel); text-align:center; }
+#drop.over { border-color:var(--accent); }
+#drop strong { display:block; font-size:16px; overflow-wrap:anywhere; }
+#trim { margin-top:16px; border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:12px 14px; }
+#trimWave { width:100%; height:90px; display:block; cursor:ew-resize; touch-action:none; }
+.trimrow { display:grid; grid-template-columns:auto minmax(0,1fr) 64px; gap:6px 10px; align-items:center; margin-top:8px; }
+fieldset { border:0; padding:0; margin:20px 0 0; }
+legend { font-weight:600; padding:0; margin-bottom:6px; }
+fieldset label { display:flex; gap:8px; align-items:baseline; padding:4px 0; }
+#start { margin-top:20px; padding:9px 28px; }
+progress { width:100%; height:10px; accent-color:var(--accent); }
+#job { margin-top:20px; }
+
+/* 調整タブ */
+#song { min-width:220px; max-width:100%; flex:0 1 420px; text-overflow:ellipsis; }
+.transport { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0 8px; border-bottom:1px solid var(--line); display:grid; gap:6px; }
+.transport .bar { gap:6px 10px; }
+#play { min-width:92px; }
+#seek { flex:1 1 200px; }
+.now { display:flex; align-items:baseline; gap:10px; }
+.now b { font-size:26px; line-height:1.1; min-width:90px; }
+.navs button { padding:4px 9px; }
+#loopInfo { color:var(--accent); font-weight:600; }
+#secStrip { --sp:-10%; position:relative; display:flex; gap:2px; height:30px; }
+#secStrip:empty { display:none; }
+#secStrip button { min-width:0; padding:0 6px; border-radius:4px; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#secStrip button.on { background:var(--accent); border-color:var(--accent); color:var(--on); }
+#secStrip::after { content:""; position:absolute; top:-2px; bottom:-2px; left:var(--sp); width:2px; background:var(--fg); pointer-events:none; }
+.now b { color:var(--fg); }
+.now small { font-size:13px; color:var(--sub); }
+
+/* コード譜 */
+#chartBox { margin-top:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.chart-tools { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+#secNav { display:flex; flex-wrap:wrap; gap:4px; padding:8px 12px; border-bottom:1px solid var(--line); }
+#secNav button { padding:2px 9px; font-size:13px; }
+#secNav button.on { outline:2px solid var(--accent); outline-offset:-1px; }
+#chart { height:min(62vh,680px); overflow:auto; padding:4px 12px 12px; scroll-behavior:smooth; position:relative; }
+.sec-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:12px 0 6px; }
+.sec-head b { font-size:15px; }
+.sec-head button { padding:2px 9px; font-size:12px; }
+.sec-head select { padding:2px 6px; font-size:13px; }
+.rows { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.barc { display:block; width:100%; text-align:left; padding:4px 8px 6px; min-height:74px; border-radius:8px; background:var(--cell); position:relative; }
+.barc .bn { font-size:11px; color:var(--sub); display:block; line-height:1.2; }
+.barc .beats { display:flex; margin-top:2px; }
+.barc .bt { flex:1 1 0; min-width:0; white-space:nowrap; overflow:visible; line-height:1.25; }
+/* コード名は、次のコードまでの幅に収まるよう小さくする（iPad の縦向きなど、小節が狭いとき） */
+.barc { container-type:inline-size; }
+.barc .bt b { display:block; font-size:min(19px, max(10px, calc(var(--span, 4) * 24cqw / (var(--len, 4) * .62)))); font-weight:700; letter-spacing:-.01em; }
+.barc .bt small { display:block; font-size:min(12px, max(9px, calc(var(--span, 4) * 24cqw / (var(--slen, 4) * .6)))); color:var(--sub); min-height:15px; }
+.barc .bt.cont b { opacity:.4; font-weight:500; }
+.barc .bt.cont small { opacity:.6; }
+.barc .ticks { display:flex; gap:3px; margin-top:4px; }
+.barc .ticks i { flex:1; height:3px; border-radius:2px; background:var(--line); }
+.barc.now { background:var(--now); border-color:var(--accent); }
+.barc.now .ticks i.on { background:var(--accent); }
+.nameonly .barc .bt small { display:none; }
+.legend { font-size:12px; color:var(--sub); white-space:nowrap; }
+.barc .bt[data-ci] b { cursor:help; }
+#chordNow { cursor:help; }
+#chordPop { position:fixed; z-index:20; width:min(380px,92vw); background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 28px #0006; padding:12px 14px; }
+#chordPop .head { display:flex; align-items:baseline; gap:10px; }
+#chordPop .head b { font-size:24px; }
+#chordPop .fn { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:10px; border:1px solid currentColor; margin:6px 0 4px; }
+#chordPop p { margin:4px 0 8px; line-height:1.55; }
+#chordPop .tones { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 10px; }
+#chordPop .tones span { background:var(--cell); border-radius:6px; padding:3px 8px; text-align:center; min-width:46px; }
+#chordPop .tones span small { display:block; font-size:11px; color:var(--sub); }
+#chordPop .bar { justify-content:flex-end; }
+.legend i { font-style:normal; margin-left:6px; }
+.barc.loop { box-shadow:inset 0 -3px 0 var(--wave); }
+.barc.flag .bn::after { content:"  ⚑"; color:var(--accent); font-weight:700; }
+.barc.pick { outline:2px dashed var(--accent); outline-offset:-2px; }
+#flagList { display:inline-flex; flex-wrap:wrap; gap:4px; }
+.flagchip { display:inline-flex; }
+.flagchip button:first-child { border-top-right-radius:0; border-bottom-right-radius:0; }
+.flagchip button:last-child { border-top-left-radius:0; border-bottom-left-radius:0; border-left:0; padding-left:6px; padding-right:6px; }
+.editing .barc { cursor:copy; }
+.editing .barc.secstart { box-shadow:inset 4px 0 0 var(--accent); }
+.chips { display:flex; flex-wrap:wrap; gap:4px; }
+.chips button { min-width:64px; text-align:left; line-height:1.3; }
+.chips button span { display:block; font-size:11px; color:var(--sub); }
+.chips button.now { outline:2px solid var(--accent); outline-offset:-1px; }
+@media (max-width:760px) { .rows { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* 波形 */
+.zoombar { margin-top:16px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+.zoombar input { width:150px; }
+#lanes { --ph:-10%; margin-top:6px; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
+.lane { display:grid; grid-template-columns:316px minmax(0,1fr); border-top:1px solid var(--line); }
+.lane:first-child { border-top:0; }
+.ctl { padding:6px 10px; border-right:1px solid var(--line); display:grid; gap:3px; align-content:center; min-width:0; }
+.ctl .top, .ctl .low { display:flex; align-items:center; gap:6px; }
+.ctl .name { flex:1; font-weight:600; min-width:0; overflow-wrap:anywhere; line-height:1.25; }
+.ctl .top button, .ctl .top .btn { padding:1px 7px; font-size:12px; }
+.ctl .low .vol { flex:3; } .ctl .low .pan { flex:1.6; }
+.ctl .low .num { width:38px; text-align:right; }
+.silent .name { color:var(--sub); text-decoration:line-through; }
+.wave { position:relative; height:60px; cursor:pointer; overflow:hidden; touch-action:pan-y; }
+.wave canvas { position:absolute; inset:0; width:100%; height:100%; }
+.wave::after { content:""; position:absolute; top:0; bottom:0; left:var(--ph); width:2px; margin-left:-1px; background:var(--accent); pointer-events:none; }
+.guide .wave { height:62px; cursor:grab; }
+#clip { color:var(--warn); min-height:21px; }
+section.more { margin-top:18px; }
+details { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px 14px; }
+summary { cursor:pointer; font-weight:600; }
+#posGraph { width:100%; max-width:620px; height:130px; display:block; margin-top:10px; }
+.ends { display:flex; justify-content:space-between; max-width:620px; font-size:12px; color:var(--sub); }
+#status { min-height:22px; margin-top:10px; overflow-wrap:anywhere; }
+dialog { border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--fg); width:min(440px,92vw); padding:20px; }
+dialog::backdrop { background:#0007; }
+dialog p { margin:0 0 14px; overflow-wrap:anywhere; }
+dialog input { width:100%; margin-bottom:14px; }
+#importBox { width:min(640px,94vw); }
+#importText { width:100%; height:240px; font:13px/1.4 inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:12px; resize:vertical; }
+dialog .bar { justify-content:flex-end; }
+/* iPad など、パソコンなしで使うとき（パックを読み込んで使う） */
+.standalone .server-only { display:none !important; }
+.pack-only { display:none !important; }
+.standalone .pack-only { display:revert !important; }
+.standalone .pack-only[hidden] { display:none !important; }
+/* 指で押しやすく */
+@media (pointer:coarse) { button, select, .btn { min-height:40px; } input[type=range] { min-height:30px; } }
+@media (max-width:820px) { .lane { grid-template-columns:minmax(0,1fr); } .ctl { border-right:0; } .guide .ctl { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>音源分離アプリ</h1>
+  <div role="tablist" aria-label="画面の切り替え">
+    <button role="tab" id="t-split" class="server-only" aria-controls="split-tab" aria-selected="true">音源を分ける</button>
+    <button role="tab" id="t-mix" aria-controls="mix-tab" aria-selected="false" tabindex="-1">聴く・練習する</button>
+  </div>
+</header>
+
+<main id="split-tab" class="server-only" role="tabpanel" aria-labelledby="t-split">
+  <button id="drop"><strong id="fileName">ここに音源や動画を置く</strong><span class="sub" id="fileNote">またはクリックして選ぶ</span></button>
+  <input id="file" type="file" accept="audio/*,video/*,.mkv,.mov,.mp4,.m4a,.webm,.flac,.ogg" hidden>
+  <p class="sub">曲のファイル（MP3、WAV、FLAC、M4Aなど）のほか、スマートフォンやパソコンの画面録画（MP4、MOVなど）も使えます。動画は音だけを取り出し、映像は保存しません。</p>
+  <div id="trim" hidden>
+    <div class="bar"><b>使う範囲</b><span class="sub" id="trimInfo"></span></div>
+    <canvas id="trimWave" aria-hidden="true"></canvas>
+    <div class="trimrow">
+      <label for="tStart">開始</label><input id="tStart" type="range" min="0" step="0.05" value="0"><span id="tStartV" class="num"></span>
+      <label for="tEnd">終了</label><input id="tEnd" type="range" min="0" step="0.05" value="0"><span id="tEndV" class="num"></span>
+    </div>
+    <div class="bar" style="margin-top:8px"><button id="tPlay">選んだ範囲を試聴</button><button id="tReset">全体に戻す</button><span class="sub">波形の上をドラッグしても選べます</span></div>
+  </div>
+  <p id="trimNote" class="sub" hidden></p>
+  <fieldset><legend>分け方</legend>
+    <label><input type="radio" name="model" value="6" checked><span>6トラック <span class="sub">ボーカル、ドラム、ベース、ギター、ピアノ、その他</span></span></label>
+    <label><input type="radio" name="model" value="4"><span>4トラック <span class="sub">ボーカル、ドラム、ベース、その他</span></span></label>
+    <label><input type="radio" name="model" value="4hq"><span>4トラック・高品質 <span class="sub">時間が約4倍かかります</span></span></label>
+  </fieldset>
+  <fieldset><label><input type="checkbox" id="karaoke" checked>カラオケ音源（ボーカル以外を合わせた音）も作る</label></fieldset>
+  <button id="start" class="primary" disabled>分離する</button>
+  <div id="job" role="status" hidden><progress id="jobBar" max="1" value="0" aria-label="進み具合"></progress><div><span id="jobText"></span> <button id="jobOpen" hidden>この曲を開く</button></div></div>
+</main>
+
+<main id="mix-tab" role="tabpanel" aria-labelledby="t-mix" hidden>
+  <div class="bar">
+    <select id="song" aria-label="曲を選ぶ"></select>
+    <button id="rename" class="server-only">名前を変更</button>
+    <button id="remove">削除</button>
+    <button id="packAdd" class="pack-only primary">曲を追加</button>
+    <input id="packFile" type="file" multiple hidden>
+    <label class="check sub pack-only" title="古い iPad で読み込み中にページが落ちるときに。音質が少し下がる代わりに、使うメモリが半分になります"><input type="checkbox" id="lite">軽く読み込む</label>
+    <span class="sub" id="songDate"></span>
+  </div>
+  <p id="empty" class="sub" hidden>分離した曲はまだありません。「音源を分ける」から始めてください。</p>
+  <div id="mixer" hidden>
+    <div class="transport">
+      <div class="bar">
+        <button id="play" class="primary">再生</button>
+        <span id="time" class="num">0:00 / 0:00</span>
+        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="再生位置">
+        <label class="sub" for="speed">速さ</label>
+        <select id="speed" title="音の高さは変わりません（はじめて選ぶ速さは、音を作るのに少し時間がかかります）">
+          <option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option>
+          <option value="0.8">80%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="0.95">95%</option><option value="1" selected>100%</option>
+        </select>
+        <span id="speedInfo" class="sub" role="status"></span>
+      </div>
+      <div class="bar">
+        <span class="now chordfont"><span class="sub">今</span><b id="chordNow" role="button" tabindex="0" title="押すと解説">–</b><small id="degNow"></small><span class="sub">次</span><span id="chordNext">–</span></span>
+        <span class="bar navs">
+          <button id="prevSec" title="シフトキー＋左矢印">前の区間</button><button id="prevBar" title="左矢印">前の小節</button><button id="nextBar" title="右矢印">次の小節</button><button id="nextSec" title="シフトキー＋右矢印">次の区間</button>
+        </span>
+        <span id="loopBox" hidden><span id="loopInfo"></span> <button id="loopOff">くり返しをやめる</button></span>
+      </div>
+      <div class="bar">
+        <button id="flagAdd" title="今の小節の頭に印を付けます（F キー）">⚑ フラッグを置く</button>
+        <button id="flagBack" title="直前のフラッグへ戻ります（B キー）。数字キー 1〜9 で各フラッグへ" disabled>フラッグに戻る</button>
+        <span id="flagList" aria-label="フラッグ"></span>
+      </div>
+      <nav id="secStrip" aria-label="区間へ移動"></nav>
+    </div>
+
+    <div id="chartBox">
+      <div class="chart-tools">
+        <button id="importBtn" class="server-only">ChordTube から取り込む</button>
+        <label class="check" id="sourceBox" hidden>コード <select id="source" aria-label="使うコード"><option value="imported">取り込んだコード譜</option><option value="ai">AIの分析</option></select></label>
+        <label class="check"><input type="checkbox" id="autoScroll" checked>再生位置に合わせて自動でスクロール</label>
+        <span class="legend" aria-label="色の意味"><i style="color:var(--fT)">■</i>T トニック <i style="color:var(--fSD)">■</i>SD サブドミナント <i style="color:var(--fD)">■</i>D ドミナント <i style="color:var(--fV2)">■</i>セカンダリーD <i style="color:var(--fX)">■</i>その他（調の外）</span> <span class="legend">コード名を押すと解説と構成音</span>
+        <label class="check">表示 <select id="nameMode" aria-label="コードの表示"><option value="both">コード名＋ディグリー</option><option value="chord">コード名だけ</option><option value="degree">ディグリーだけ</option></select></label>
+        <label class="check">キー <select id="keySel" class="chordfont" aria-label="キー"></select></label>
+        <button id="pickLoop" aria-pressed="false" title="はじめと終わりの小節を押すと、その間をくり返します（シフトキーを押しながら小節を押しても選べます）">小節を選んでくり返す</button>
+        <button id="editSec" aria-pressed="false">区間を直す</button>
+        <span class="sub" id="chartMeta"></span>
+      </div>
+      <div id="editHelp" class="sub" style="padding:6px 12px;border-bottom:1px solid var(--line)" hidden>小節を押すと、そこで区間を区切ります（区切りの小節をもう一度押すと解除）。名前は各区間の見出しで選べます。<button id="secAuto">自動判定に戻す</button> <button id="editDone" class="primary">直し終わる</button></div>
+      <div id="chart" class="chordfont" tabindex="-1"></div>
+      <p class="sub" id="chordNote" style="margin:0;padding:6px 12px;border-top:1px solid var(--line)"></p>
+    </div>
+
+    <div class="zoombar">
+      <b>トラック</b>
+      <button id="zoomOut">縮小</button><button id="zoomIn">拡大</button><button id="zoomAll">全体を表示</button>
+      <label class="check sub">表示幅 <input id="zoomRange" type="range" min="0" max="1" step="0.001" value="1" aria-label="表示する時間の幅"></label>
+      <label class="check sub">位置 <input id="panRange" type="range" min="0" max="1" step="0.01" value="0" aria-label="表示する位置"></label>
+      <span class="sub">波形の上で、コントロールキー＋ホイールで拡大・縮小、シフトキー＋ホイールかドラッグで左右に移動</span>
+    </div>
+    <div id="lanes">
+      <div class="lane guide"><div class="ctl"><span class="sub">区間・小節・コード</span></div><div class="wave" id="guideBox"><canvas id="guide"></canvas></div></div>
+      <div id="tracks"></div>
+      <div class="lane"><div class="ctl"><div class="low"><span class="name" style="white-space:nowrap">全体の音量</span><input id="master" class="vol" type="range" min="0" max="2" step="0.01" value="1" aria-label="全体の音量"><span id="masterVal" class="num">100%</span></div></div><div></div></div>
+    </div>
+    <div id="clip" role="status"></div>
+    <div class="bar">
+      <button data-export="mix" class="primary server-only">ミックスを保存</button>
+      <button data-export="tracks" class="server-only">調整済みトラックを保存</button>
+      <button data-export="originals" class="server-only">元のトラックを保存</button>
+      <a id="karaokeSave" class="btn server-only" hidden>カラオケを保存</a>
+      <button id="packMake" class="server-only" title="トラック・コード譜・区間・フラッグを1つのファイルにまとめます。iPad の練習ページに読み込むと、パソコンなしで練習できます">iPad用に書き出す</button>
+      <button id="reset">設定を初期値に戻す</button>
+      <button id="clickMake" class="server-only" title="曲の拍に合わせてクリック音を鳴らすトラックを足す（小節の頭は高い音）">クリックのトラックを作る</button>
+      <button id="clickRemove" class="server-only" hidden>クリックのトラックを消す</button>
+    </div>
+    <div id="status" role="status"></div>
+    <section class="more server-only" id="guitar" hidden><details id="guitarBox"><summary>ギターを左・中央・右に分ける（実験）</summary>
+      <canvas id="posGraph" role="img"></canvas>
+      <div class="ends"><span>左</span><span>中央</span><span>右</span></div>
+      <p id="posText" class="sub"></p>
+      <div class="bar"><button id="split">3つに分ける</button><button id="unsplit" hidden>分ける前に戻す</button></div>
+    </details></section>
+  </div>
+  <div id="loadStatus" role="status" class="sub" style="margin-top:14px"></div>
+</main>
+
+<dialog id="renameBox" aria-labelledby="renameTitle"><form method="dialog"><p id="renameTitle">新しい名前</p><input id="newName" type="text" maxlength="80" autocomplete="off" aria-labelledby="renameTitle"><p id="renameError" class="error" hidden></p><div class="bar"><button type="button" data-close>やめる</button><button class="primary" id="renameOk">変更する</button></div></form></dialog>
+<dialog id="importBox" aria-labelledby="importTitle"><form method="dialog">
+  <p id="importTitle"><b>コード譜を貼り付けて取り込む</b></p>
+  <p class="sub">ChordTube の<b>曲のページの URL</b>（https://chordtube.net/videos/…）を貼り付けてください。「取り込む」を押したときに、そのページを1回だけ読み込みます。<br>または、ページで <b>Ctrl＋A</b> → <b>Ctrl＋C</b> してコピーした文字を貼り付けても取り込めます。<br>コード・小節・区間・キーを読み取り、分離した音源の拍に自動で位置を合わせます。</p>
+  <textarea id="importText" aria-labelledby="importTitle" spellcheck="false" placeholder="https://chordtube.net/videos/…"></textarea>
+  <p id="importError" class="error" hidden></p>
+  <div class="bar"><button type="button" id="importRemove" hidden>取り込んだコード譜を削除</button><span style="flex:1"></span><button type="button" data-close>やめる</button><button class="primary" id="importOk">取り込む</button></div>
+</form></dialog>
+<div id="chordPop" class="chordfont" role="dialog" aria-label="コードの解説" hidden></div>
+<dialog id="removeBox"><p id="removeText"></p><p id="removeError" class="error" hidden></p><div class="bar"><button type="button" data-close>やめる</button><button class="primary" id="removeOk">ごみ箱に移す</button></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = encodeURIComponent;
+const label = f => f.replace(/\.wav$/i, '');
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmt1 = s => `${fmt(s)}.${Math.floor(s * 10 % 10)}`;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+
+let STANDALONE = false;  // パソコンのアプリにつながらないとき（iPad など）は、iPad の中に読み込んだ曲を使う
+async function call(path, method = 'GET', body) {
+  if (STANDALONE) return local(path, method, body);
+  let r;
+  try {
+    r = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  } catch { throw new Error('アプリにつながりません。黒い画面が閉じていないか確認してください'); }
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    // 画面だけ新しく、動いているプログラムが古いとき（アプリを更新したあと再起動していない）
+    if (e.detail === 'Not Found' || e.detail === 'Method Not Allowed') throw new Error('アプリが更新されています。黒い画面を閉じて run.bat を起動し直してください');
+    throw new Error(typeof e.detail === 'string' ? e.detail : `問題が起きました（番号 ${r.status}）`);
+  }
+  return r.json();
+}
+
+/* ---------- タブ ---------- */
+const tabs = [$('t-split'), $('t-mix')];
+function showTab(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  }
+  if (tab === $('t-mix')) { if (!song) refreshSongs(); else drawAll(); }
+  else drawTrim();
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => showTab(t);
+  t.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const n = tabs[1 - i]; n.focus(); showTab(n); } };
+});
+
+/* ---------- 分離とトリム ---------- */
+let file = null, jobRunning = false, trimCtx = null, trimBuf = null, trimPeaks = null, trimSrc = null;
+async function choose(f) {
+  if (!f) return;
+  file = f; trimBuf = null; stopTrimPlay();
+  $('fileName').textContent = f.name;
+  $('fileNote').textContent = `${(f.size / 1048576).toFixed(1)} MB　クリックすると選び直せます`;
+  $('start').disabled = jobRunning;
+  $('trim').hidden = true; $('trimNote').hidden = false;
+  if (f.size > 400 * 1048576) { $('trimNote').textContent = 'ファイルが大きいため、範囲を選ぶ画面は表示できません。全体を分離します。'; return; }
+  $('trimNote').textContent = '波形を読み込んでいます…';
+  try {
+    trimCtx ??= new AudioContext();
+    const buf = await trimCtx.decodeAudioData(await f.arrayBuffer());
+    if (file !== f) return;
+    trimBuf = buf; trimPeaks = peaksOf(buf, 100);
+    for (const id of ['tStart', 'tEnd']) $(id).max = buf.duration.toFixed(2);
+    $('tStart').value = 0; $('tEnd').value = buf.duration;
+    $('trimNote').hidden = true; $('trim').hidden = false;
+    trimChanged();
+  } catch {
+    if (file === f) $('trimNote').textContent = 'この形式は波形を表示できないため、範囲は選べません。そのまま全体を分離できます。';
+  }
+}
+const trimRange = () => [+$('tStart').value, +$('tEnd').value];
+function trimChanged(which) {
+  let [a, b] = trimRange();
+  if (b - a < 1) { if (which === 'tEnd') a = Math.max(0, b - 1); else b = Math.min(trimBuf.duration, a + 1); $('tStart').value = a; $('tEnd').value = b; }
+  $('tStartV').textContent = fmt1(a); $('tEndV').textContent = fmt1(b);
+  $('trimInfo').textContent = `${fmt1(a)} 〜 ${fmt1(b)}（${fmt(b - a)}）／ 全体 ${fmt(trimBuf.duration)}`;
+  drawTrim();
+}
+function drawTrim() {
+  if (!trimBuf || $('trim').hidden) return;
+  const p = prepare($('trimWave'));
+  if (!p) return;
+  const [g, w, h] = p, d = trimBuf.duration, [a, b] = trimRange(), top = Math.max(0.05, ...trimPeaks);
+  g.fillStyle = css('--sel'); g.fillRect(a / d * w, 0, (b - a) / d * w, h);
+  for (let x = 0; x < w; x++) {
+    let m = 0;
+    for (let i = Math.floor(x / w * trimPeaks.length); i < Math.floor((x + 1) / w * trimPeaks.length); i++) m = Math.max(m, trimPeaks[i]);
+    const t = x / w * d, y = Math.max(0.5, (m / top) ** 0.65 * (h / 2 - 2));
+    g.fillStyle = css(t >= a && t <= b ? '--wave' : '--off'); g.fillRect(x, h / 2 - y, 1, y * 2);
+  }
+  g.fillStyle = css('--accent');
+  for (const t of [a, b]) g.fillRect(t / d * w - 1, 0, 2, h);
+}
+(() => {
+  let drag = null;
+  const at = e => { const r = $('trimWave').getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * trimBuf.duration; };
+  $('trimWave').onpointerdown = e => {
+    if (!trimBuf) return;
+    const t = at(e), [a, b] = trimRange();
+    drag = Math.abs(t - a) < Math.abs(t - b) ? 'tStart' : 'tEnd';
+    $('trimWave').setPointerCapture(e.pointerId); move(e);
+  };
+  const move = e => { if (!drag) return; $(drag).value = at(e); stopTrimPlay(); trimChanged(drag); };
+  $('trimWave').onpointermove = move;
+  $('trimWave').onpointerup = () => { drag = null; };
+})();
+$('tStart').oninput = () => { stopTrimPlay(); trimChanged('tStart'); };
+$('tEnd').oninput = () => { stopTrimPlay(); trimChanged('tEnd'); };
+$('tReset').onclick = () => { $('tStart').value = 0; $('tEnd').value = trimBuf.duration; trimChanged(); };
+function stopTrimPlay() { if (trimSrc) { trimSrc.onended = null; trimSrc.stop(); trimSrc = null; } $('tPlay').textContent = '選んだ範囲を試聴'; }
+$('tPlay').onclick = async () => {
+  if (trimSrc) return stopTrimPlay();
+  await trimCtx.resume();
+  const [a, b] = trimRange();
+  trimSrc = trimCtx.createBufferSource(); trimSrc.buffer = trimBuf; trimSrc.connect(trimCtx.destination);
+  trimSrc.onended = stopTrimPlay; trimSrc.start(0, a, b - a);
+  $('tPlay').textContent = '試聴を止める';
+};
+
+$('drop').onclick = () => $('file').click();
+$('file').onchange = e => { choose(e.target.files[0]); e.target.value = ''; };
+document.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+document.addEventListener('drop', e => {
+  e.preventDefault(); $('drop').classList.remove('over');
+  if (e.dataTransfer.files[0]) { showTab($('t-split')); choose(e.dataTransfer.files[0]); }
+});
+function jobShow(text, progress, isError) {
+  $('job').hidden = false; $('jobOpen').hidden = true;
+  $('jobText').textContent = text; $('jobText').className = isError ? 'error' : '';
+  $('jobBar').value = progress; $('jobBar').hidden = !!isError;
+}
+$('start').onclick = async () => {
+  stopTrimPlay();
+  jobRunning = true; $('start').disabled = true;
+  jobShow('ファイルを受け取っています', 0);
+  const q = new URLSearchParams({ filename: file.name, model: document.querySelector('[name=model]:checked').value, karaoke: $('karaoke').checked });
+  if (trimBuf) {
+    const [a, b] = trimRange();
+    if (a > 0.05) q.set('start', a.toFixed(2));
+    if (b < trimBuf.duration - 0.05) q.set('end', b.toFixed(2));
+  }
+  try {
+    const r = await fetch('/api/separate?' + q, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'ファイルを送れませんでした');
+    watchJob();
+  } catch (e) {
+    jobRunning = false; $('start').disabled = !file;
+    jobShow(e instanceof TypeError ? 'ファイルを送れませんでした。黒い画面が閉じていないか確認してください' : e.message, 0, true);
+  }
+};
+async function watchJob() {
+  jobRunning = true; $('start').disabled = true;
+  const began = Date.now();
+  for (;;) {
+    let j;
+    try { j = await call('/api/job'); } catch (e) { j = { state: 'error', message: e.message }; }
+    if (j.state === 'busy') {
+      jobShow(`${j.message}… ${Math.round(j.progress * 100)}%（${fmt((Date.now() - began) / 1000)} 経過）`, j.progress);
+      await new Promise(r => setTimeout(r, 700));
+      continue;
+    }
+    jobRunning = false; $('start').disabled = !file;
+    if (j.state === 'error') return jobShow(j.message, 0, true);
+    jobShow(`「${j.song}」を分離しました。`, 1);
+    $('jobOpen').hidden = false;
+    $('jobOpen').onclick = () => openNew(j.song);
+    if (!$('split-tab').hidden) openNew(j.song); else refreshSongs(song, true);
+    return;
+  }
+}
+async function openNew(name) { showTabOnly(); await refreshSongs(name); }
+function showTabOnly() { const keep = song; song = song || ' '; showTab($('t-mix')); song = keep; }
+
+/* ---------- 曲の一覧・名前変更・削除 ---------- */
+let song = null, songs = [], loadId = 0;
+const api = (path = '') => `/api/songs/${enc(song)}${path}`;
+const fileUrl = (name, exported) => api(`/file/${enc(name)}${exported ? '?export=true' : ''}`);
+
+async function refreshSongs(select, listOnly) {
+  try { songs = await call('/api/songs'); } catch (e) { $('loadStatus').textContent = e.message; return; }
+  $('song').replaceChildren(...songs.map(s => new Option(s.name, s.name)));
+  const none = !songs.length;
+  $('empty').hidden = !none;
+  if (STANDALONE) $('empty').textContent = 'まだ曲がありません。パソコンのアプリで「iPad用に書き出す」を押して作ったファイル（.stempack）を、AirDrop や Box などでこの端末に送り、「曲を追加」から読み込んでください。';
+  for (const id of ['song', 'rename', 'remove']) $(id).hidden = none;
+  if (none) { clearSong(); $('songDate').textContent = ''; return; }
+  const name = songs.some(s => s.name === select) ? select : songs[0].name;
+  $('song').value = name;
+  $('songDate').textContent = songs.find(s => s.name === name).date;
+  if (!listOnly || !song) await openSong(name);
+}
+$('song').onchange = () => { $('songDate').textContent = songs.find(s => s.name === $('song').value).date; openSong($('song').value); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+$('rename').onclick = () => {
+  $('renameError').hidden = true;
+  $('newName').value = song; $('renameBox').showModal(); $('newName').select();
+};
+$('renameOk').onclick = async e => {
+  e.preventDefault();
+  try {
+    await saveNow();
+    const r = await call(api('/name'), 'PUT', { name: $('newName').value });
+    if (localStorage['flags:' + song]) { localStorage['flags:' + r.name] = localStorage['flags:' + song]; localStorage.removeItem('flags:' + song); }
+    song = r.name;
+    setLinks();
+    $('renameBox').close();
+    await refreshSongs(song, true);
+    say('名前を変更しました');
+  } catch (err) { $('renameError').textContent = err.message; $('renameError').hidden = false; }
+};
+$('remove').onclick = () => {
+  $('removeError').hidden = true;
+  $('removeText').textContent = STANDALONE
+    ? `「${song}」をこの端末から削除しますか？ パソコンのアプリにある曲は消えません（もう一度書き出せば戻せます）。`
+    : `「${song}」を削除しますか？ 分離したトラックと、アプリ内に残っている書き出しファイルをまとめてごみ箱に移します。`;
+  $('removeOk').textContent = STANDALONE ? '削除する' : 'ごみ箱に移す';
+  $('removeBox').showModal();
+};
+$('removeOk').onclick = async () => {
+  $('removeOk').disabled = true;
+  try {
+    clearTimeout(saveTimer); saveTimer = null;
+    await call(api(), 'DELETE');
+    $('removeBox').close();
+    clearSong();
+    await refreshSongs();
+  } catch (err) { $('removeError').textContent = err.message; $('removeError').hidden = false; }
+  $('removeOk').disabled = false;
+};
+
+/* ---------- 再生 ---------- */
+let ctx, master, analyser, samples;
+let tracks = [], duration = 0, offset = 0, startedAt = 0, playing = false, seeking = false, speed = 1, speedId = 0;
+let saveTimer = null, clipUntil = 0, view = { start: 0, len: 1 };
+const RATE = 200; // 波形の細かさ（1秒あたりの点の数）
+
+function say(text, isError) { $('status').textContent = text; $('status').className = isError ? 'error' : ''; }
+const settings = () => ({ master: +$('master').value, tracks: Object.fromEntries(tracks.map(t => [t.file, t.set])) });
+function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+async function saveNow() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  await call(api('/settings'), 'PUT', settings()).catch(e => say('設定を保存できませんでした。' + e.message, true));
+}
+
+function setupAudio() {
+  if (ctx) return;
+  ctx = new AudioContext({ sampleRate: STANDALONE && localStorage.lite === '1' ? 22050 : 44100 });
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';  // iPhone・iPad で消音スイッチが入っていても鳴らす
+  master = ctx.createGain();
+  const split = ctx.createChannelSplitter(2);
+  analyser = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 2048; split.connect(a, i); return a; });
+  samples = new Float32Array(2048);
+  master.connect(split); master.connect(ctx.destination);
+  tick();
+}
+function clearSong() {
+  if (playing) pause();
+  tracks.forEach(t => t.panner.disconnect());
+  tracks = []; offset = 0; duration = 0; song = null; loop = null; an = null;
+  speed = 1; speedId++; $('speedInfo').textContent = '';
+  $('tracks').replaceChildren(); $('mixer').hidden = true;
+}
+function peaksOf(buffer, rate = RATE) {
+  const step = buffer.sampleRate / rate, out = new Float32Array(Math.ceil(buffer.length / step));
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < out.length; i++) {
+      let m = out[i];
+      for (let j = Math.floor(i * step), e = Math.min(d.length, Math.floor((i + 1) * step)); j < e; j++) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; }
+      out[i] = m;
+    }
+  }
+  return out;
+}
+
+async function decodeTrack(name, f) {
+  let data;
+  if (STANDALONE) data = await (await packFile(name, f)).arrayBuffer();
+  else {
+    const r = await fetch(`/api/songs/${enc(name)}/file/${enc(f)}`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(label(f) + 'を読み込めませんでした');
+    data = await r.arrayBuffer();
+  }
+  try { return await ctx.decodeAudioData(data); }
+  catch { throw new Error(label(f) + 'を読み込めませんでした' + (STANDALONE ? '。メモリが足りないときは「軽く読み込む」を試してください' : '')); }
+}
+async function openSong(name, keepPosition) {
+  const id = ++loadId;
+  await saveNow();
+  if (playing) pause();
+  const resumeAt = keepPosition ? offset : 0, keepView = keepPosition ? view : null;
+  clearSong();
+  song = name;
+  setupAudio();
+  const base = `/api/songs/${enc(name)}`;
+  try {
+    const p = await call(base), loaded = [];
+    for (const [i, f] of p.tracks.entries()) {
+      $('loadStatus').textContent = `トラックを読み込んでいます… ${i + 1}/${p.tracks.length}`;
+      const buffer = await decodeTrack(name, f);
+      if (id !== loadId) return;   // 読み込み中に別の曲が選ばれた
+      const t = { file: f, buffer, peaks: peaksOf(buffer), gain: ctx.createGain(), panner: ctx.createStereoPanner(),
+        set: { volume: 1, pan: 0, mute: false, solo: false, ...p.settings.tracks[f] } };
+      t.gain.channelCount = 2; t.gain.channelCountMode = 'explicit';
+      t.gain.connect(t.panner);
+      loaded.push(t);
+    }
+    tracks = loaded;
+    tracks.forEach(t => { t.panner.connect(master); t.row = makeRow(t); });
+    $('tracks').replaceChildren(...tracks.map(t => t.row));
+    $('master').value = p.settings.master;
+    duration = Math.max(0.1, ...tracks.map(t => t.buffer.duration));
+    offset = Math.min(resumeAt, duration);
+    view = keepView || { start: 0, len: duration };
+    $('seek').max = duration;
+    $('karaokeSave').hidden = !p.karaoke; $('karaokeSave').dataset.file = p.karaoke || '';
+    $('guitar').hidden = !p.has_guitar;
+    $('clickMake').textContent = p.has_click ? 'クリックを作り直す' : 'クリックのトラックを作る';
+    $('clickRemove').hidden = !p.has_click;
+    $('split').hidden = p.guitar_split; $('unsplit').hidden = !p.guitar_split;
+    $('guitarBox').dataset.loaded = '';
+    setLinks();
+    $('loadStatus').textContent = ''; say('');
+    $('mixer').hidden = false;
+    applyAll(); syncZoom(); drawAll();
+    if ($('guitarBox').open) loadPosition();
+    loadFlags();
+    loadChords(id, base);
+    if (+$('speed').value !== 1) setSpeed(+$('speed').value);
+  } catch (e) { if (id === loadId) $('loadStatus').textContent = e.message; }
+}
+function setLinks() {
+  for (const t of tracks) { const a = t.row.querySelector('a'); a.href = fileUrl(t.file); a.download = `${song}_${t.file}`; }
+  const k = $('karaokeSave'); k.href = fileUrl(k.dataset.file); k.download = `${song}_カラオケ.wav`;
+}
+
+function makeRow(t) {
+  const row = document.createElement('div');
+  row.className = 'lane';
+  row.innerHTML = `<div class="ctl"><div class="top"><span class="name"></span><button class="mute">ミュート</button><button class="solo">ソロ</button><a class="btn server-only">保存</a></div>
+    <div class="low"><input class="vol" type="range" min="0" max="2" step="0.01" title="音量（ダブルクリックで100%に戻す）"><span class="num volv"></span>
+    <input class="pan" type="range" min="-1" max="1" step="0.01" title="左右の位置（ダブルクリックで中央に戻す）"><span class="num panv"></span></div></div>
+    <div class="wave"><canvas></canvas></div>`;
+  const q = s => row.querySelector(s), name = label(t.file);
+  q('.name').textContent = name;
+  q('.vol').setAttribute('aria-label', name + 'の音量');
+  q('.pan').setAttribute('aria-label', name + 'の左右の位置');
+  q('.mute').setAttribute('aria-label', name + 'をミュート');
+  q('.solo').setAttribute('aria-label', name + 'をソロ');
+  q('a').setAttribute('aria-label', name + 'の元の音を保存');
+  q('a').title = '調整前の音を保存';
+  q('.vol').oninput = e => { t.set.volume = +e.target.value; changed(); };
+  q('.vol').ondblclick = () => { t.set.volume = 1; changed(); };
+  q('.pan').oninput = e => { t.set.pan = +e.target.value; changed(); };
+  q('.pan').ondblclick = () => { t.set.pan = 0; changed(); };
+  q('.mute').onclick = () => { t.set.mute = !t.set.mute; changed(); };
+  q('.solo').onclick = () => { t.set.solo = !t.set.solo; changed(); };
+  waveEvents(q('.wave'));
+  return row;
+}
+function applyAll() {
+  const anySolo = tracks.some(t => t.set.solo);
+  for (const t of tracks) {
+    const on = !t.set.mute && (t.set.solo || !anySolo), was = t.on;
+    t.on = on;
+    t.gain.gain.setTargetAtTime(on ? t.set.volume : 0, ctx.currentTime, 0.01);
+    t.panner.pan.setTargetAtTime(t.set.pan, ctx.currentTime, 0.01);
+    t.row.classList.toggle('silent', !on);
+    const q = s => t.row.querySelector(s);
+    q('.vol').value = t.set.volume; q('.volv').textContent = Math.round(t.set.volume * 100) + '%';
+    q('.pan').value = t.set.pan;
+    const p = Math.round(t.set.pan * 100);
+    q('.panv').textContent = p === 0 ? '中央' : (p < 0 ? '左' : '右') + Math.abs(p);
+    q('.mute').setAttribute('aria-pressed', t.set.mute);
+    q('.solo').setAttribute('aria-pressed', t.set.solo);
+    if (was !== undefined && was !== on) drawTrack(t);
+  }
+  master.gain.setTargetAtTime(+$('master').value, ctx.currentTime, 0.01);
+  $('masterVal').textContent = Math.round($('master').value * 100) + '%';
+}
+function changed() { applyAll(); queueSave(); }
+
+// 曲の中の位置（秒）。遅くして再生しているときは、実際の時間に速さをかけた分だけ進む
+const position = () => playing ? Math.min(Math.max(offset + (ctx.currentTime - startedAt) * speed, 0), duration) : offset;
+async function play() {
+  await ctx.resume();
+  if (playing || !tracks.length) return;
+  if (offset >= duration - 0.02) offset = 0;
+  const at = ctx.currentTime + 0.05;   // 全トラックを同じ時刻に開始する
+  for (const t of tracks) {
+    t.source = ctx.createBufferSource();
+    t.source.buffer = t.play || t.buffer; t.source.connect(t.gain); t.source.start(at, offset / speed);
+  }
+  startedAt = at; playing = true;
+  $('play').textContent = '一時停止';
+}
+/* ---------- 再生速度 ---------- */
+// 音の高さを変えずに遅くした音をアプリ側で作って差し替える（はじめての速さは1トラック数秒かかる）
+async function setSpeed(v) {
+  const id = ++speedId, name = song;
+  if (v === speed) { for (const t of tracks) t.next = null; $('speedInfo').textContent = ''; return; }  // 作りかけの別の速さはやめる
+  const stale = () => id !== speedId || name !== song;
+  try {  // 作っている間は、今の速さのまま再生を続ける
+    if (v !== 1 && STANDALONE) await stretchLocal(v, name, stale);
+    else if (v === 1 && STANDALONE) {  // メモリ節約のため手放していた元の音を読み直す
+      for (const [i, t] of tracks.entries()) {
+        if (t.buffer) continue;
+        $('speedInfo').textContent = `元の速さに戻しています… ${i + 1}/${tracks.length}`;
+        t.buffer = await decodeTrack(name, t.file);
+        if (stale()) return;
+      }
+    }
+    else if (v !== 1) {
+      for (const [i, t] of tracks.entries()) {
+        $('speedInfo').textContent = `${Math.round(v * 100)}%の音を作っています… ${i + 1}/${tracks.length}`;
+        const r = await fetch(api(`/slow/${enc(t.file)}?speed=${v}`));
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail === 'Not Found'
+          ? 'アプリが更新されています。黒い画面を閉じて run.bat を起動し直してください' : '遅くした音を作れませんでした');
+        const b = await ctx.decodeAudioData(await r.arrayBuffer());
+        if (id !== speedId || name !== song) return;  // 途中で別の速さや曲が選ばれた
+        t.next = b;
+      }
+    }
+    if (stale()) return;
+    const was = playing;
+    if (was) pause();
+    for (const t of tracks) { t.play = v === 1 ? null : t.next; t.next = null; if (STANDALONE && v !== 1) t.buffer = null; }
+    speed = v; $('speedInfo').textContent = '';
+    if (was) await play();
+  } catch (e) {
+    if (id !== speedId) return;
+    for (const t of tracks) t.next = null;
+    $('speed').value = String(speed); $('speedInfo').textContent = e.message;
+  }
+}
+$('speed').onchange = () => setSpeed(+$('speed').value);
+
+// iPad の中で、音の高さを変えずに遅くする（パソコンのアプリと同じ位相ボコーダー）。重い計算は裏で動く Worker で行う
+const STRETCH_WORKER = `
+const N = 2048, H = 512, HALF = N / 2, TWO_PI = 2 * Math.PI;
+const win = new Float64Array(N);
+for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(TWO_PI * i / N);
+const rev = new Uint32Array(N), BITS = Math.log2(N);
+for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < BITS; b++) r |= ((i >> b) & 1) << (BITS - 1 - b); rev[i] = r; }
+const cs = new Float64Array(HALF), sn = new Float64Array(HALF);
+for (let i = 0; i < HALF; i++) { cs[i] = Math.cos(TWO_PI * i / N); sn[i] = Math.sin(TWO_PI * i / N); }
+const omega = new Float64Array(HALF + 1);
+for (let j = 0; j <= HALF; j++) omega[j] = TWO_PI * j * H / N;
+function fft(re, im, inv) {
+  for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let size = 2; size <= N; size <<= 1) {
+    const half = size >> 1, step = N / size;
+    for (let i = 0; i < N; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+      const a = i + j, b = a + half, c = cs[k], s = inv ? sn[k] : -sn[k];
+      const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
+      re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+    }
+  }
+}
+function frame(x, m) {
+  const re = new Float64Array(N), im = new Float64Array(N), s0 = m * H - HALF;
+  for (let i = 0; i < N; i++) { const k = s0 + i; re[i] = k >= 0 && k < x.length ? x[k] * win[i] : 0; }
+  fft(re, im, false);
+  const mag = new Float64Array(HALF + 1), ph = new Float64Array(HALF + 1);
+  for (let j = 0; j <= HALF; j++) { mag[j] = Math.hypot(re[j], im[j]); ph[j] = Math.atan2(im[j], re[j]); }
+  return { mag, ph };
+}
+function stretch(x, speed) {
+  const M = Math.floor(x.length / H) + 1, outLen = Math.round(x.length / speed);
+  const y = new Float64Array(outLen + N), norm = new Float64Array(outLen + N);
+  const phase = new Float64Array(HALF + 1), re = new Float64Array(N), im = new Float64Array(N);
+  let cur = -1, A = null, B = null;
+  for (let k = 0; k * speed < M - 1; k++) {
+    const s = k * speed, i = Math.floor(s), f = s - i;
+    if (i !== cur) {
+      if (i === cur + 1 && B) { A = B; B = frame(x, i + 1); } else { A = frame(x, i); B = frame(x, i + 1); }
+      if (cur < 0) phase.set(A.ph);
+      cur = i;
+    }
+    for (let j = 0; j <= HALF; j++) { const g = (1 - f) * A.mag[j] + f * B.mag[j]; re[j] = g * Math.cos(phase[j]); im[j] = g * Math.sin(phase[j]); }
+    for (let j = 1; j < HALF; j++) { re[N - j] = re[j]; im[N - j] = -im[j]; }
+    fft(re, im, true);
+    const o0 = k * H - HALF;
+    for (let n = 0; n < N; n++) { const p = o0 + n; if (p >= 0 && p < y.length) { y[p] += re[n] / N * win[n]; norm[p] += win[n] * win[n]; } }
+    for (let j = 0; j <= HALF; j++) { let d = B.ph[j] - A.ph[j] - omega[j]; d -= TWO_PI * Math.round(d / TWO_PI); phase[j] += omega[j] + d; }
+  }
+  const out = new Float32Array(outLen);
+  for (let p = 0; p < outLen; p++) out[p] = norm[p] > 1e-8 ? y[p] / norm[p] : 0;
+  return out;
+}
+onmessage = e => { const out = stretch(e.data.x, e.data.speed); postMessage({ id: e.data.id, out }, [out.buffer]); };
+`;
+const pool = { all: null, free: [], waiting: [], jobs: new Map(), id: 0 };
+function stretchChannel(x, v) {
+  if (!pool.all) {
+    const url = URL.createObjectURL(new Blob([STRETCH_WORKER], { type: 'text/javascript' }));
+    const n = Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1));
+    pool.all = Array.from({ length: n }, () => {
+      const w = new Worker(url);
+      w.onmessage = e => { const j = pool.jobs.get(e.data.id); pool.jobs.delete(e.data.id); j.resolve(e.data.out); release(w); };
+      w.onerror = e => { e.preventDefault(); const j = w.job; pool.jobs.delete(j.id); j.reject(new Error('遅くした音を作れませんでした')); release(w); };
+      pool.free.push(w); return w;
+    });
+  }
+  const run = (w, j) => { w.job = j; pool.jobs.set(j.id, j); w.postMessage({ id: j.id, x: j.x, speed: j.v }, [j.x.buffer]); };
+  const release = w => { const next = pool.waiting.shift(); next ? run(w, next) : pool.free.push(w); };
+  pool.run = run;
+  return new Promise((resolve, reject) => {
+    const j = { id: ++pool.id, x, v, resolve, reject }, w = pool.free.pop();
+    w ? run(w, j) : pool.waiting.push(j);
+  });
+}
+async function stretchLocal(v, name, stale) {
+  const pct = Math.round(v * 100), queue = [...tracks];
+  let done = 0;
+  $('speedInfo').textContent = `${pct}%の音を作っています… 0/${tracks.length}`;
+  const worker = async () => {  // メモリを使いすぎないよう、同時に作るのは2トラックまで
+    for (let t; (t = queue.shift());) {
+      const src = t.buffer || await decodeTrack(name, t.file);
+      if (stale()) return;
+      const chans = await Promise.all(Array.from({ length: src.numberOfChannels }, (_, c) => stretchChannel(src.getChannelData(c).slice(), v)));
+      if (stale()) return;
+      let a = 0, b = 0;  // 遅くすると少し小さく聞こえるので、元の大きさにそろえる
+      for (let c = 0; c < chans.length; c++) {
+        const x = src.getChannelData(c), y = chans[c];
+        for (let i = 0; i < x.length; i++) a += x[i] * x[i];
+        for (let i = 0; i < y.length; i++) b += y[i] * y[i];
+      }
+      const g = b > 0 ? Math.min(Math.sqrt(a / src.length / (b / chans[0].length)), 2) : 1;
+      const out = ctx.createBuffer(chans.length, chans[0].length, src.sampleRate);
+      chans.forEach((d, c) => { if (g !== 1) for (let i = 0; i < d.length; i++) d[i] *= g; out.copyToChannel(d, c); });
+      t.next = out;
+      $('speedInfo').textContent = `${pct}%の音を作っています… ${++done}/${tracks.length}`;
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+
+function pause() {
+  offset = position(); playing = false;  // position() は playing のうちに読む
+  for (const t of tracks) if (t.source) { t.source.stop(); t.source.disconnect(); t.source = null; }
+  $('play').textContent = '再生';
+}
+async function seek(to) {
+  const was = playing;
+  if (was) pause();
+  offset = clamp(to, 0, duration);
+  keepInView(offset);
+  if (was) await play();
+}
+
+/* ---------- 波形の表示・拡大縮小 ---------- */
+function prepare(canvas) {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (!r.width) return null;
+  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d);
+  const g = canvas.getContext('2d'); g.scale(d, d);
+  return [g, r.width, r.height];
+}
+function drawTrack(t) {
+  const p = prepare(t.row.querySelector('canvas'));
+  if (!p) return;
+  const [g, w, h] = p, top = Math.max(0.05, ...tracks.map(x => x.max ??= x.peaks.reduce((a, b) => Math.max(a, b), 0)));
+  g.fillStyle = css('--line');
+  for (const [a] of an?.bars || []) { const x = (a - view.start) / view.len * w; if (x >= 0 && x <= w && w / view.len * 1.5 > 6) g.fillRect(x, 0, 1, h); }
+  g.fillStyle = css(t.on ? '--wave' : '--off');
+  for (let x = 0; x < w; x++) {
+    const a = Math.floor((view.start + x / w * view.len) * RATE), b = Math.max(a + 1, Math.floor((view.start + (x + 1) / w * view.len) * RATE));
+    let m = 0;
+    for (let i = a; i < b && i < t.peaks.length; i++) if (t.peaks[i] > m) m = t.peaks[i];
+    // 小さな漏れ音は線だけにして、鳴っている場所が分かるようにする
+    const v = m / top, y = v < 0.02 ? 0.5 : Math.max(0.5, v ** 0.65 * (h / 2 - 3));
+    g.fillRect(x, h / 2 - y, 1, y * 2);
+  }
+}
+function drawGuide() {
+  const p = prepare($('guide'));
+  if (!p) return;
+  const [g, w, h] = p, X = s => (s - view.start) / view.len * w;
+  g.textBaseline = 'middle';
+  const bars = an?.bars || [];
+  if (bars.length) {
+    const sec = sections();
+    g.font = '600 11px "Yu Gothic UI",sans-serif';
+    sec.forEach((s, i) => {
+      const a = X(s.start), b = X(sec[i + 1]?.start ?? duration);
+      if (b < 0 || a > w) return;
+      g.fillStyle = css('--accent'); g.fillRect(a, 0, 2, 13);
+      g.fillStyle = css('--fg'); const left = Math.max(a, 0) + 5;
+      if (g.measureText(s.name).width + 6 < b - left) g.fillText(s.name, left, 7);
+    });
+    const barW = w / view.len * (bars[1] ? bars[1][0] - bars[0][0] : 2);
+    const every = [1, 2, 4, 8, 16, 32].find(n => n * barW > 26) || 64;
+    g.font = '10px "Yu Gothic UI",sans-serif';
+    bars.forEach(([a], i) => {
+      const x = X(a);
+      if (x < -1 || x > w) return;
+      g.fillStyle = css('--line'); g.fillRect(x, 15, 1, h - 15);
+      const n = barNumber(i);
+      if (n % every === 0 || (every > 1 && n === 1)) { g.fillStyle = css('--sub'); g.fillText(n, x + 3, 21); }
+    });
+  } else {
+    g.font = '11px "Yu Gothic UI",sans-serif';
+    const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => s / view.len * w > 52) || 600;
+    for (let s = Math.ceil(view.start / step) * step; s <= view.start + view.len; s += step) {
+      g.fillStyle = css('--line'); g.fillRect(X(s), 0, 1, 16);
+      g.fillStyle = css('--sub'); g.fillText(fmt(s), X(s) + 4, 9);
+    }
+  }
+  g.font = '600 13px "Segoe UI","Segoe UI Symbol",sans-serif';
+  for (const c of an?.chords || []) {
+    const a = X(c.start), b = X(c.end);
+    if (b < 0 || a > w || c.root == null) continue;
+    const left = Math.max(a, 0), text = chordText(c);
+    g.fillStyle = css('--fg');
+    if (g.measureText(text).width + 6 < b - left) g.fillText(text, left + 3, 44);
+  }
+}
+function drawAll() { if ($('mix-tab').hidden || !tracks.length) return; drawGuide(); tracks.forEach(drawTrack); }
+const MIN_VIEW = 2;
+function setView(start, len) {
+  len = clamp(len, Math.min(MIN_VIEW, duration), duration);
+  view = { len, start: clamp(start, 0, duration - len) };
+  syncZoom(); drawAll();
+}
+function syncZoom() {
+  if (!duration) return;
+  $('zoomRange').value = Math.log(view.len / MIN_VIEW) / Math.log(Math.max(duration / MIN_VIEW, 1.0001));
+  $('panRange').max = Math.max(0.01, duration - view.len); $('panRange').value = view.start;
+  $('panRange').disabled = view.len >= duration - 0.01;
+}
+function keepInView(s) { if (s < view.start || s > view.start + view.len) setView(s - view.len * 0.05, view.len); }
+function zoomAt(k, t) {
+  const r = (t - view.start) / view.len;
+  setView(t - r * view.len * k, view.len * k);
+}
+const zoomCenter = () => { const s = position(); return s >= view.start && s <= view.start + view.len ? s : view.start + view.len / 2; };
+$('zoomIn').onclick = () => zoomAt(0.5, zoomCenter());
+$('zoomOut').onclick = () => zoomAt(2, zoomCenter());
+$('zoomAll').onclick = () => setView(0, duration);
+$('zoomRange').oninput = e => { const len = MIN_VIEW * Math.pow(duration / MIN_VIEW, +e.target.value), c = zoomCenter(); setView(c - (c - view.start) / view.len * len, len); };
+$('panRange').oninput = e => setView(+e.target.value, view.len);
+function waveEvents(box) {
+  let down = null;
+  box.onpointerdown = e => { down = { x: e.clientX, start: view.start, moved: false }; box.setPointerCapture(e.pointerId); };
+  box.onpointermove = e => {
+    if (!down) return;
+    const dx = e.clientX - down.x;
+    if (Math.abs(dx) > 4) down.moved = true;
+    if (down.moved) setView(down.start - dx / box.clientWidth * view.len, view.len);
+  };
+  box.onpointerup = e => {
+    if (down && !down.moved) { const b = box.getBoundingClientRect(); seek(view.start + (e.clientX - b.left) / b.width * view.len); }
+    down = null;
+  };
+  box.onwheel = e => {
+    const b = box.getBoundingClientRect(), t = view.start + (e.clientX - b.left) / b.width * view.len;
+    if (e.ctrlKey) { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.25 : 0.8, t); }
+    else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); setView(view.start + (e.deltaX || e.deltaY) / b.width * view.len, view.len); }
+  };
+}
+waveEvents($('guideBox'));
+let resizeTimer;
+new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawAll(); drawTrim(); }, 60); }).observe(document.body);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { drawAll(); drawTrim(); if (lastGraph) drawPosition(); });
+
+/* ---------- コード譜 ---------- */
+let ai = null, an = null, loop = null, barIndex = -2, beatIndex = -2, secIndex = -2, editing = false, manualScrollUntil = 0;
+const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const DEGREE = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII'];
+const SECTION_NAMES = ['イントロ', 'Aメロ', 'Bメロ', 'Cメロ', 'サビ', '大サビ', '間奏', 'ソロ', 'アウトロ', 'その他'];
+const FLAT_KEYS = [5, 10, 3, 8, 1];  // ♭で書く長調（F, B♭, E♭, A♭, D♭）。F#は♯で書く
+$('nameMode').value = localStorage.nameMode || 'both';
+$('autoScroll').checked = localStorage.autoScroll !== '0';
+$('keySel').replaceChildren(new Option('自動', ''), ...FLAT.map((n, i) => new Option(`${FLAT_KEYS.includes(i) ? n : SHARP[i]}メジャー／${(FLAT_KEYS.includes(i) ? FLAT : SHARP)[(i + 9) % 12]}マイナー`, i)));
+
+const autoKey = () => an?.key ? (an.key.minor ? (an.key.tonic + 3) % 12 : an.key.tonic) : 0;
+const keyTonic = () => an?.edit?.key ?? autoKey();   // 長調の主音。短調の曲は平行調で表す
+const names = () => FLAT_KEYS.includes(keyTonic()) ? FLAT : SHARP;
+const step = n => (n - keyTonic() + 12) % 12;
+const chordName = c => !c ? '–' : c.root == null ? 'N.C.' : names()[c.root] + c.quality + (c.bass != null ? '/' + names()[c.bass] : '');
+const degreeName = c => c?.root == null ? '' : DEGREE[step(c.root)] + c.quality + (c.bass != null ? '/' + DEGREE[step(c.bass)] : '');
+const chordText = c => $('nameMode').value === 'degree' ? degreeName(c) || chordName(c) : chordName(c);
+const subText = c => $('nameMode').value === 'both' ? degreeName(c) : '';
+// 調の中での役割ごとに色を分ける（調の外の音から始まるコードは灰色）
+// コードの機能: T（トニック）, SD（サブドミナント）, D（ドミナント）, V2（セカンダリードミナント）, X（その他）
+// 長調の度数で判定する（短調の曲も平行長調の度数で表しているので、VIm はトニック）
+function chordFunction(c) {
+  if (c?.root == null) return 'X';
+  const s = step(c.root), q = c.quality || '';
+  const halfDim = /m7(♭5|-5)|ø/.test(q), dim = /^dim|°/.test(q), aug = /aug|\+/.test(q);
+  const minor = /^m(?!aj)/.test(q) && !halfDim;
+  const dom7 = /^(7|9|11|13)/.test(q);                 // 7, 9, 7(♯9), 13 など（7sus4 も含む）
+  if (aug || (dim && s !== 11)) return 'X';
+  switch (s) {
+    case 0: return dom7 ? 'V2' : 'T';                   // I は T、I7 は IV へのセカンダリードミナント
+    case 2: return minor || halfDim ? 'SD' : 'V2';      // IIm は SD、II・II7 は V へのセカンダリードミナント
+    case 4: return minor ? 'T' : 'V2';                  // IIIm は T、III・III7 は VI へのセカンダリードミナント
+    case 5: return 'SD';                                // IV・IVm（サブドミナントマイナー）
+    case 7: return minor ? 'X' : 'D';                   // V・V7 は D（Vm は調の外）
+    case 9: return minor ? 'T' : 'V2';                  // VIm は T、VI・VI7 は II へのセカンダリードミナント
+    case 11: return halfDim || dim ? 'D' : dom7 || !minor ? 'V2' : 'X';  // VIIm7♭5 は D
+    case 8: case 10: case 1: return 'SD';               // ♭VI・♭VII・♭II（サブドミナントマイナーとして借用）
+    case 3: return minor ? 'X' : 'T';                   // ♭III（同主短調から借用）
+    default: return 'X';
+  }
+}
+const chordColor = c => `var(--f${chordFunction(c)})`;
+
+/* ---------- コードの解説（何の代理か、何の借用か、次のどのコードに向かうか） ---------- */
+function family(q = '') {
+  if (/m7(♭5|-5)|ø/.test(q)) return 'hd';
+  if (/^dim|°/.test(q)) return 'dim';
+  if (/aug|\+/.test(q)) return 'aug';
+  if (/^m(?!aj)/.test(q)) return 'min';
+  if (/sus/.test(q)) return /7/.test(q) ? 'dom' : 'sus';
+  if (/^(7|9|11|13)/.test(q)) return 'dom';
+  if (/^(M|maj)/.test(q)) return 'maj7';
+  return 'maj';
+}
+const SCALE = [0, 2, 4, 5, 7, 9, 11];
+const DIATONIC = { 0: ['maj', 'maj7', 'sus'], 2: ['min', 'sus'], 4: ['min', 'sus'], 5: ['maj', 'maj7', 'sus'],
+                   7: ['maj', 'dom', 'sus'], 9: ['min', 'sus'], 11: ['hd', 'dim'] };
+const isDiatonic = c => (DIATONIC[step(c.root)] || []).includes(family(c.quality)) && (c.bass == null || SCALE.includes(step(c.bass)));
+const chordLabel = c => `${chordName(c)}（${degreeName(c)}）`;
+const DIATONIC_TEXT = {
+  0: 'トニック（主和音）。落ち着く、帰ってきた響き',
+  2: 'サブドミナント（IV の代理）',
+  4: 'トニック（I の代理）',
+  5: 'サブドミナント。広がる、展開する響き',
+  7: 'ドミナント。I に戻りたくなる緊張した響き',
+  9: 'トニック（I の代理。平行短調の主和音）',
+  11: 'ドミナント（V7 の代理）',
+};
+let chordIndex = new Map();
+function neighbor(i, dir) {  // 前後の、名前の違うコード
+  const c = an.chords[i];
+  for (let k = i + dir; k >= 0 && k < an.chords.length; k += dir) {
+    const x = an.chords[k];
+    if (x.root != null && chordName(x) !== chordName(c)) return x;
+  }
+  return null;
+}
+function clicheRun(i) {  // ベースが半音ずつ下がる（上がる）流れ。4つ以上続くときだけ
+  const list = [];
+  for (const [k, x] of an.chords.entries()) if (x.root != null && (!list.length || chordName(an.chords[list.at(-1)]) !== chordName(x))) list.push(k);
+  const p = list.findIndex(k => k === i || (k < i && chordName(an.chords[k]) === chordName(an.chords[i]) && !list.some(m => m > k && m <= i)));
+  if (p < 0) return null;
+  const b = k => an.chords[k].bass ?? an.chords[k].root;
+  for (const d of [-1, 1]) {
+    let a = p, z = p;
+    while (a > 0 && (b(list[a]) - b(list[a - 1]) + 12) % 12 === (d + 12) % 12) a--;
+    while (z < list.length - 1 && (b(list[z + 1]) - b(list[z]) + 12) % 12 === (d + 12) % 12) z++;
+    if (z - a >= 3) return { dir: d, notes: list.slice(a, z + 1).map(k => names()[b(k)]) };
+  }
+  return null;
+}
+// 構成音（度数と音名）。音名は度数に合わせて書く（A♯の長3度は C♯♯ など。分かりやすいよう、ふだんの書き方も添える）
+function chordTones(c) {
+  const q = c.quality || '', f = family(q), base = q.replace(/\(.*\)/, '');
+  const list = [['R', 0, 1]];
+  const add = (lab, semi, deg) => { if (!list.some(x => x[0] === lab)) list.push([lab, semi, deg]); };
+  if (f === 'hd') { add('♭3', 3, 3); add('♭5', 6, 5); add('♭7', 10, 7); }
+  else if (f === 'dim') { add('♭3', 3, 3); add('♭5', 6, 5); if (/7/.test(base)) add('♭♭7', 9, 7); }
+  else if (f === 'aug') { add('3', 4, 3); add('♯5', 8, 5); if (/M7|maj7/.test(base)) add('7', 11, 7); else if (/7/.test(base)) add('♭7', 10, 7); }
+  else if (/sus4/.test(base)) { add('4', 5, 4); add('5', 7, 5); if (/7/.test(base)) add('♭7', 10, 7); }
+  else if (/sus2/.test(base)) { add('2', 2, 2); add('5', 7, 5); }
+  else {
+    const minor = f === 'min', rest = minor ? base.replace(/^m(in)?/, '') : base;
+    add(minor ? '♭3' : '3', minor ? 3 : 4, 3); add('5', 7, 5);
+    if (/^(M|maj)(7|9|11|13)/.test(rest)) add('7', 11, 7);
+    else if (/^(7|9|11|13)/.test(rest)) add('♭7', 10, 7);
+    if (/^6/.test(rest)) add('6', 9, 6);
+    const n = +((rest.match(/(9|11|13)$/) || [])[1] || 0);
+    if (n) { add('9', 2, 2); if (n === 11) add('11', 5, 4); if (n === 13) add('13', 9, 6); }
+  }
+  const ten = (q.match(/\(([^)]*)\)/) || [])[1];
+  for (const t of ten ? ten.split(',') : []) {
+    const m = t.trim().match(/^([♯#♭b]?)(\d+)$/);
+    if (!m) continue;
+    const acc = m[1].replace('#', '♯').replace('b', '♭'), n = +m[2];
+    const semi0 = { 2: 2, 4: 5, 5: 7, 6: 9, 9: 2, 11: 5, 13: 9 }[n];
+    if (semi0 == null) continue;
+    if (n === 5) list.splice(list.findIndex(x => x[2] === 5), 1);
+    add(acc + n, (semi0 + (acc === '♯' ? 1 : acc === '♭' ? -1 : 0) + 12) % 12, { 2: 2, 4: 4, 5: 5, 6: 6, 9: 2, 11: 4, 13: 6 }[n]);
+  }
+  const L = 'CDEFGAB', li = L.indexOf(names()[c.root][0]);
+  return list.map(([lab, semi, deg]) => {
+    const letter = L[(li + deg - 1) % 7], nat = SCALE[L.indexOf(letter)];
+    let d = ((c.root + semi - nat) % 12 + 12) % 12; if (d > 6) d -= 12;
+    const acc = { '-2': '♭♭', '-1': '♭', 0: '', 1: '♯', 2: '♯♯' }[d];
+    const simple = names()[(c.root + semi) % 12];
+    const note = acc == null ? simple : letter + acc;
+    return { lab, note, simple: note === simple ? '' : simple };
+  });
+}
+const FUNC_JP = { T: 'T（トニック）', SD: 'SD（サブドミナント）', D: 'D（ドミナント）', V2: 'セカンダリードミナント', X: 'その他' };
+function openChordInfo(c, anchor) {
+  const ex = explainChord(c), pop = $('chordPop');
+  if (!ex) return;
+  const fn = chordFunction(c);
+  pop.innerHTML = `<div class="head"><b></b><span class="sub"></span></div><span class="fn"></span><p></p>
+    <div class="sub">構成音</div><div class="tones"></div><div class="bar"><button data-act="play">ここから再生</button><button data-act="close">閉じる</button></div>`;
+  pop.querySelector('.head b').textContent = chordName(c);
+  pop.querySelector('.head b').style.color = chordColor(c);
+  pop.querySelector('.head .sub').textContent = degreeName(c);
+  const tag = pop.querySelector('.fn');
+  tag.textContent = FUNC_JP[fn] + (ex.diatonic ? '' : '・調の外のコード');
+  tag.style.color = chordColor(c);
+  pop.querySelector('p').textContent = ex.text;
+  const tones = chordTones(c);
+  pop.querySelector('.tones').append(...tones.map(t => {
+    const s = document.createElement('span');
+    s.textContent = t.note + (t.simple ? `（${t.simple}）` : '');
+    s.append(Object.assign(document.createElement('small'), { textContent: t.lab === 'R' ? 'ルート' : t.lab }));
+    return s;
+  }));
+  if (c.bass != null && c.bass !== c.root) pop.querySelector('.tones').after(Object.assign(document.createElement('p'), { className: 'sub', textContent: `ベース（いちばん低い音）: ${names()[c.bass]}` }));
+  pop.querySelector('[data-act=play]').onclick = async () => { closeChordInfo(); await seek(c.start + 0.001); play(); };
+  pop.querySelector('[data-act=close]').onclick = closeChordInfo;
+  pop.hidden = false;
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  pop.style.top = (r.bottom + 6 + h < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
+  pop.querySelector('[data-act=close]').focus();
+}
+function closeChordInfo() { $('chordPop').hidden = true; }
+// 譜面のコード名を押すと解説を出す（小節のほかの場所を押すと、これまでどおりその位置へ移動）
+$('chart').addEventListener('click', e => {
+  const b = e.target.closest('.bt[data-ci] b');
+  if (!b || editing || picking || pickFrom != null || e.shiftKey) return;
+  e.stopPropagation(); e.preventDefault();
+  openChordInfo(an.chords[+b.parentElement.dataset.ci], b);
+}, true);
+$('chordNow').onclick = () => { const c = an && chordAt(position()); if (c?.root != null) openChordInfo(c, $('chordNow')); };
+document.addEventListener('pointerdown', e => { if (!$('chordPop').hidden && !e.target.closest('#chordPop, .bt[data-ci] b, #chordNow')) closeChordInfo(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeChordInfo(); });
+
+function explainChord(c) {
+  if (c?.root == null) return null;
+  const i = chordIndex.get(c);
+  if (i == null) return null;
+  const s = step(c.root), f = family(c.quality), next = neighbor(i, 1);
+  const deg = n => DEGREE[step(n)], nm = n => names()[n];
+  const run = clicheRun(i);
+  const clicheText = run && `ラインクリシェ（ベースが ${run.notes.join('→')} と半音ずつ${run.dir < 0 ? '下' : '上'}がる進行）の一部`;
+  if (isDiatonic(c)) {
+    let t = DIATONIC_TEXT[s];
+    if (f === 'sus' && s === 7) t = 'ドミナント（Vsus4。4度の音が3度へ解決したがる響き）';
+    if (s === 2 && next && step(next.root) === 7) t += `。次の ${chordLabel(next)} とツーファイブ`;
+    if (c.bass != null && step(c.bass) === 7 && [2, 5].includes(s)) t = `${s === 5 ? 'IV/V' : 'IIm7/V'}：ベースに V の音を置いた分数コード。ドミナント（V7sus4）の代わりとして使われ、I や次のコードへの前ぶれになる`;
+    else if (c.bass != null && c.bass !== c.root) t += `。ベースを ${nm(c.bass)} にした分数コード`;
+    if (clicheText) t += `。${clicheText}`;
+    return { text: t, diatonic: true };
+  }
+  const tgt = (c.root + 5) % 12, goesTo = next && next.root === tgt;
+  const domLike = f === 'dom' || f === 'maj' || f === 'maj7';
+  const minorKey = `${nm(keyTonic())}マイナー`;
+  // サブドミナントマイナー（同主短調からの借用）
+  const borrowed = {
+    '5min': 'IVm：サブドミナントマイナー。IV の代わりに、同主短調から借りた切ない響き',
+    '8maj': '♭VI：同主短調からの借用（サブドミナントマイナー）', '8maj7': '♭VIM7：同主短調からの借用（サブドミナントマイナー）',
+    '10maj': '♭VII：同主短調からの借用（サブドミナントマイナー）', '10maj7': '♭VIIM7：同主短調からの借用（サブドミナントマイナー）',
+    '10dom': '♭VII7：同主短調からの借用（サブドミナントマイナー）。I に戻る定番の動き',
+    '2hd': 'IIm7♭5：同主短調からの借用（サブドミナントマイナー）',
+    '3maj': '♭III：同主短調からの借用（トニックの代わり）', '3maj7': '♭IIIM7：同主短調からの借用（トニックの代わり）',
+    '1maj': '♭II：ナポリの和音（サブドミナントマイナーの一種）', '1maj7': '♭IIM7：ナポリの和音（サブドミナントマイナーの一種）',
+    '7min': 'Vm：同主短調からの借用（ドミナントの緊張を弱めた響き）', '0min': 'Im：同主短調のトニック（借用）',
+  }[`${s}${f}`];
+  let t;
+  if (domLike && goesTo && !([8, 10, 3, 1].includes(s) && f !== 'dom')) {
+    t = s === 2 ? `ドッペルドミナント（V のドミナント、V7/V）。次の ${chordLabel(next)} へ強く進む`
+                : `セカンダリードミナント（V7/${deg(tgt)}）。次の ${chordLabel(next)} に対するドミナントで、そこへ強く進む`;
+  } else if (f === 'dom' && next && next.root === (c.root + 11) % 12) {
+    t = `裏コード（代理ドミナント）。次の ${chordLabel(next)} へ半音で下がる。本来のドミナント ${nm((next.root + 7) % 12)}7 の代理`;
+  } else if ((f === 'min' || f === 'hd') && next && ['dom', 'maj'].includes(family(next.quality)) && next.root === tgt) {
+    const goal = (next.root + 5) % 12;
+    t = `${f === 'hd' ? 'マイナー・' : ''}ツーファイブの II。次の ${chordLabel(next)} と組んで、${deg(goal)}（${nm(goal)}）へ向かう（II–V/${deg(goal)}）`;
+  } else if (clicheText) {
+    t = clicheText;
+  } else if (borrowed) {
+    t = `${borrowed}（${minorKey}から）`;
+  } else if (f === 'dim') {
+    t = next && next.root === (c.root + 1) % 12
+      ? `パッシングディミニッシュ。次の ${chordLabel(next)} へ半音上がってつなぐ（${chordLabel(next)} に向かうドミナントの代理）`
+      : 'ディミニッシュ。経過的にはさむ、緊張した響きのコード';
+  } else if (f === 'aug') {
+    t = s === 7 ? 'Vaug：ドミナントの変化形。I に進む力が強い' : 'オーギュメント。半音の動きでつなぐ経過的なコード';
+  } else if (f === 'hd' && s === 6) {
+    t = '♯IVm7♭5：I の代理として使われるコード' + (next && step(next.root) === 5 ? `。次の ${chordLabel(next)} へ半音で下がる定番の流れ` : '');
+  } else if (domLike) {
+    t = s === 2 ? `ドッペルドミナント（V7/V）の形。ここでは V に進まず ${next ? chordLabel(next) : '次'} へ進み、期待をずらしている`
+                : `セカンダリードミナント（V7/${deg(tgt)}）の形。ここでは ${deg(tgt)} に進まず ${next ? chordLabel(next) : '次'} へ進み、期待をずらしている`;
+  } else {
+    t = `調（${nm(keyTonic())}メジャー）の外の音を含むコード`;
+  }
+  return { text: t, diatonic: false };
+}
+const sections = () => an?.edit?.sections ?? an?.sections ?? [];
+const barNumber = i => an?.pickup ? i : i + 1;
+function findIndex(list, t, key = x => x) {  // t 以前で最後の要素の番号
+  let lo = 0, hi = list.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (key(list[m]) <= t + 1e-3) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+const chordAt = t => { const i = findIndex(an.chords, t, c => c.start); return i >= 0 && t < an.chords[i].end ? an.chords[i] : null; };
+const beatsOf = i => { const [a, b] = an.bars[i]; const list = an.beats.filter(x => x >= a - 0.05 && x < b - 0.05); return list.length ? list : [a]; };
+function sectionRanges() {
+  const sec = sections(), bars = an.bars;
+  return sec.map((s, i) => {
+    const first = i === 0 ? 0 : Math.max(0, findIndex(bars, s.start, b => b[0]));
+    const next = sec[i + 1] ? findIndex(bars, sec[i + 1].start, b => b[0]) : bars.length;
+    return { ...s, first, last: next - 1, end: sec[i + 1]?.start ?? duration };
+  }).filter(s => s.last >= s.first);
+}
+
+async function loadChords(id, base) {
+  an = null; $('chart').replaceChildren(); $('secStrip').replaceChildren(); $('chartMeta').textContent = '';
+  $('chordNote').textContent = 'コード・小節・区間を分析しています。初めて開く曲は1分ほどかかります…';
+  $('chordNow').textContent = $('chordNext').textContent = '–'; $('degNow').textContent = '';
+  try {
+    const r = await call(base + '/chords');
+    if (id !== loadId) return;
+    ai = r;
+    applySource();
+  } catch (e) { if (id === loadId) $('chordNote').textContent = e.message; }
+}
+function renderChart() {
+  barIndex = beatIndex = secIndex = -2;
+  chordIndex = new Map(an.chords.map((c, i) => [c, i]));
+  $('keySel').value = an.edit?.key ?? '';
+  const k = an.key ? `${names()[an.key.tonic]}${an.key.minor ? 'マイナー' : 'メジャー'}` : '不明';
+  $('chartMeta').textContent = `${an.usingImport ? '譜面' : '自動判定'}のキー: ${k}${an.bpm ? `　テンポ: 約${Math.round(an.bpm)}` : ''}`;
+  $('chordNote').textContent = !an.chords.length ? 'コードを読み取れる音がありませんでした。'
+    : (an.usingImport ? `取り込んだコード譜を表示しています（音源との位置合わせは自動です）。` : 'コードと区間は自動で推定したものなので、間違っていることがあります。') + '小節を押すと、その場所に移動します。キーボードの左右の矢印で小節、シフトキーを押しながらで区間を移動できます。';
+  $('chart').classList.toggle('editing', editing);
+  $('chart').classList.toggle('nameonly', $('nameMode').value !== 'both');
+  if (!an.bars.length) {  // 小節が分からないときは、コードを時間順に並べる
+    const box = document.createElement('div'); box.className = 'chips';
+    box.append(...an.chords.filter(c => c.root != null).map(c => {
+      const b = document.createElement('button');
+      b.textContent = chordText(c); b.append(Object.assign(document.createElement('span'), { textContent: fmt(c.start) }));
+      b.onclick = () => seek(c.start + 0.01); b.dataset.start = c.start;
+      return b;
+    }));
+    $('chart').replaceChildren(box); $('secStrip').replaceChildren(); return;
+  }
+  const ranges = sectionRanges(), frag = [], nav = [];
+  ranges.forEach((s, si) => {
+    const head = document.createElement('div'); head.className = 'sec-head';
+    const title = document.createElement('b'); title.textContent = s.name;
+    const info = Object.assign(document.createElement('span'), { className: 'sub', textContent: `${barNumber(s.first)}〜${barNumber(s.last)}小節・${fmt(s.start)}` });
+    const go = Object.assign(document.createElement('button'), { textContent: 'ここから再生' });
+    go.onclick = async () => { await seek(an.bars[s.first][0]); play(); };
+    const rep = Object.assign(document.createElement('button'), { textContent: 'くり返す' });
+    rep.setAttribute('aria-pressed', loop?.si === si);
+    rep.onclick = () => setLoop(loop?.si === si ? null : { si, start: an.bars[s.first][0], end: an.bars[s.last][1], name: s.name });
+    head.append(title, info, go, rep);
+    if (editing) {
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', '区間の名前');
+      sel.append(...[...new Set([s.name, ...SECTION_NAMES])].map(n => new Option(n, n))); sel.value = s.name;
+      sel.onchange = () => editSections(list => { list[si].name = sel.value; });
+      head.append(sel);
+    }
+    const rows = document.createElement('div'); rows.className = 'rows';
+    for (let i = s.first; i <= s.last; i++) rows.append(barCell(i, i === s.first && si > 0));
+    frag.push(head, rows);
+    const chip = Object.assign(document.createElement('button'), { textContent: s.name, title: `${s.name}（${fmt(s.start)}から）へ移動` });
+    chip.style.flex = `${s.end - (si ? s.start : 0)} 1 0`;
+    chip.onclick = () => seek(an.bars[s.first][0] + 0.001);
+    nav.push(chip);
+  });
+  $('chart').replaceChildren(...frag); $('secStrip').replaceChildren(...nav);
+  if (loop) loop = loop.si < ranges.length ? { ...loop } : null;
+  showLoop(); showFlags(); showPick();
+}
+function barCell(i, secStart) {
+  const b = document.createElement('button'); b.className = 'barc' + (secStart ? ' secstart' : ''); b.dataset.i = i;
+  const beats = beatsOf(i);
+  const n = barNumber(i);
+  b.innerHTML = `<span class="bn">${n === 0 ? '弱起' : n}</span><span class="beats"></span><span class="ticks">${'<i></i>'.repeat(beats.length)}</span>`;
+  // 前の小節の最後の拍の中ほどで鳴っていたコード。少し早く入るコード（食い）は、この小節の新しいコードとして書く
+  const ibi = beats.length > 1 ? beats[1] - beats[0] : (an.bars[i][1] - an.bars[i][0]) / 4;
+  let prev = chordAt(beats[0] - ibi * 0.6);
+  const texts = [];
+  beats.forEach((t, j) => {
+    const c = chordAt(t + 0.02), s = document.createElement('span'); s.className = 'bt';
+    const same = prev && c && prev.start === c.start;
+    if (j === 0 || !same) {
+      s.innerHTML = '<b></b><small></small>';
+      s.firstChild.textContent = chordText(c); s.firstChild.style.color = chordColor(c);
+      if (c?.root != null) s.dataset.ci = chordIndex.get(c);
+      s.lastChild.textContent = subText(c);
+      if (j === 0 && same) s.classList.add('cont');
+      texts.push(chordText(c));
+    }
+    prev = c; b.querySelector('.beats').append(s);
+  });
+  // それぞれのコード名が使える幅（次のコードが始まるまでの拍数）と文字数を伝える
+  const shown = [...b.querySelectorAll('.bt')], starts = shown.map((s, j) => s.firstChild ? j : -1).filter(j => j >= 0);
+  starts.forEach((j, k) => {
+    const s = shown[j], span = (starts[k + 1] ?? shown.length) - j;
+    s.style.setProperty('--span', span);
+    s.style.setProperty('--len', Math.max(2, [...s.firstChild.textContent].length));
+    s.style.setProperty('--slen', Math.max(2, [...s.lastChild.textContent].length));
+  });
+  b.setAttribute('aria-label', `${n === 0 ? '弱起の小節' : n + '小節目'} ${texts.join(' ')}`);
+  b.onclick = e => editing ? toggleBoundary(i) : (picking || pickFrom != null || e.shiftKey) ? pickBar(i) : seek(an.bars[i][0] + 0.001);
+  return b;
+}
+
+function setLoop(l) {
+  loop = l;
+  document.querySelectorAll('.sec-head button[aria-pressed]').forEach((b, i) => b.setAttribute('aria-pressed', loop?.si === i));
+  showLoop();
+  if (loop && (position() < loop.start || position() > loop.end)) seek(loop.start);
+}
+function showLoop() {
+  $('loopBox').hidden = !loop;
+  if (loop) $('loopInfo').textContent = `「${loop.name}」をくり返し中`;
+  document.querySelectorAll('.barc.loop').forEach(b => b.classList.remove('loop'));
+  if (loop) document.querySelectorAll('.barc').forEach(b => { const t = an.bars[b.dataset.i][0]; if (t >= loop.start - 1e-3 && t < loop.end - 1e-3) b.classList.add('loop'); });
+}
+$('loopOff').onclick = () => setLoop(null);
+
+/* ---------- 小節を選んでくり返す ---------- */
+let picking = false, pickFrom = null;
+const barName = i => { const n = barNumber(i); return n === 0 ? '弱起' : n; };
+function showPick() {
+  const on = picking || pickFrom != null;
+  $('pickLoop').setAttribute('aria-pressed', on);
+  $('pickLoop').textContent = pickFrom != null ? '終わりの小節を押してください' : picking ? 'はじめの小節を押してください' : '小節を選んでくり返す';
+  document.querySelectorAll('.barc.pick').forEach(b => b.classList.remove('pick'));
+  if (pickFrom != null) document.querySelector(`.barc[data-i="${pickFrom}"]`)?.classList.add('pick');
+}
+function pickBar(i) {
+  if (pickFrom == null) { pickFrom = i; showPick(); return; }
+  const a = Math.min(pickFrom, i), b = Math.max(pickFrom, i);
+  picking = false; pickFrom = null; showPick();
+  setLoop({ si: -1, start: an.bars[a][0], end: an.bars[b][1], name: a === b ? `${barName(a)}小節` : `${barName(a)}〜${barName(b)}小節` });
+  if (loop) seek(loop.start);
+}
+$('pickLoop').onclick = () => { const on = !(picking || pickFrom != null); picking = on; pickFrom = null; showPick(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (picking || pickFrom != null)) { picking = false; pickFrom = null; showPick(); } });
+
+/* ---------- フラッグ（印を付けた場所へすぐ戻る） ---------- */
+let flags = [];
+const flagKey = () => 'flags:' + song;
+function loadFlags() { try { flags = JSON.parse(localStorage[flagKey()] || '[]').filter(Number.isFinite); } catch { flags = []; } showFlags(); }
+function saveFlags() { flags.sort((a, b) => a - b); localStorage[flagKey()] = JSON.stringify(flags); showFlags(); }
+const barOf = t => an?.bars?.length ? findIndex(an.bars, t + 0.005, b => b[0]) : -1;
+const flagName = t => { const i = barOf(t); return i >= 0 && Math.abs(an.bars[i][0] - t) < 0.01 ? `${barName(i)}小節` : fmt(t); };
+function addFlag() {
+  if (!tracks.length) return;
+  let t = position();
+  const i = an?.bars?.length ? findIndex(an.bars, t + 0.15, b => b[0]) : -1;  // 小節の頭に合わせる（頭の少し前に押したら次の小節）
+  if (i >= 0) t = an.bars[i][0];
+  if (flags.some(f => Math.abs(f - t) < 0.05)) return;
+  flags.push(t); saveFlags();
+}
+function gotoFlag(t) { seek(t); }
+function backToFlag() {
+  if (!flags.length) return;
+  const p = position();
+  gotoFlag([...flags].reverse().find(f => f < p - (playing ? 0.4 : 0.01)) ?? flags[0]);
+}
+function showFlags() {
+  $('flagList').replaceChildren(...flags.map((t, k) => {
+    const box = Object.assign(document.createElement('span'), { className: 'flagchip' });
+    const go = Object.assign(document.createElement('button'), { textContent: `⚑ ${flagName(t)}`, title: k < 9 ? `ここへ移動（${k + 1} キー）` : 'ここへ移動' });
+    go.onclick = () => gotoFlag(t);
+    const x = Object.assign(document.createElement('button'), { textContent: '×', title: 'このフラッグを消す' });
+    x.setAttribute('aria-label', `${flagName(t)}のフラッグを消す`);
+    x.onclick = () => { flags = flags.filter(f => f !== t); saveFlags(); };
+    box.append(go, x); return box;
+  }));
+  $('flagBack').disabled = !flags.length;
+  document.querySelectorAll('.barc.flag').forEach(b => b.classList.remove('flag'));
+  for (const t of flags) { const i = barOf(t); if (i >= 0) document.querySelector(`.barc[data-i="${i}"]`)?.classList.add('flag'); }
+}
+$('flagAdd').onclick = addFlag;
+$('flagBack').onclick = backToFlag;
+
+function showPosition(s) {
+  const c = an?.chords?.length ? chordAt(s) : null;
+  const i = an?.chords ? findIndex(an.chords, s, x => x.start) : -1;
+  const nowText = c ? chordText(c) : '–', degText = c ? subText(c) : '';
+  if ($('chordNow').textContent !== nowText) { $('chordNow').textContent = nowText; $('chordNow').style.color = chordColor(c); }
+  if ($('degNow').textContent !== degText) $('degNow').textContent = degText;
+
+  const next = an?.chords?.slice(i + 1).find(x => x.root != null);
+  const nextText = next ? chordText(next) : '–';
+  if ($('chordNext').textContent !== nextText) $('chordNext').textContent = nextText;
+  if (!an?.bars?.length) {
+    const chips = [...document.querySelectorAll('#chart .chips button')];
+    const k = findIndex(chips, s, b => +b.dataset.start);
+    if (k !== barIndex) { chips[barIndex]?.classList.remove('now'); chips[k]?.classList.add('now'); barIndex = k; follow(chips[k]); }
+    return;
+  }
+  const bi = findIndex(an.bars, s, b => b[0]);
+  const beats = bi >= 0 ? beatsOf(bi) : [];
+  const bt = findIndex(beats, s);
+  if (bi !== barIndex) {
+    document.querySelector('.barc.now')?.classList.remove('now');
+    const el = document.querySelector(`.barc[data-i="${bi}"]`);
+    el?.classList.add('now'); barIndex = bi; beatIndex = -2;
+    follow(el);
+  }
+  if (bt !== beatIndex) {
+    document.querySelector('.ticks i.on')?.classList.remove('on');
+    document.querySelector(`.barc[data-i="${bi}"]`)?.querySelectorAll('.ticks i')[bt]?.classList.add('on');
+    beatIndex = bt;
+  }
+  const ranges = sectionRanges(), si = findIndex(ranges, s, r => an.bars[r.first][0]);
+  if (si !== secIndex) {
+    const chips = $('secStrip').children;
+    chips[secIndex]?.classList.remove('on'); chips[si]?.classList.add('on'); secIndex = si;
+  }
+}
+function follow(el) {
+  if (!el || !$('autoScroll').checked || performance.now() < manualScrollUntil || $('mix-tab').hidden) return;
+  const box = $('chart'), top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  if (top < box.scrollTop + 30 || top + el.offsetHeight > box.scrollTop + box.clientHeight - 20) box.scrollTop = top - box.clientHeight * 0.3;
+}
+for (const ev of ['wheel', 'touchmove', 'keydown']) $('chart').addEventListener(ev, () => { manualScrollUntil = performance.now() + 4000; }, { passive: true });
+$('autoScroll').onchange = () => { localStorage.autoScroll = $('autoScroll').checked ? '1' : '0'; manualScrollUntil = 0; barIndex = -2; };
+$('nameMode').onchange = () => { localStorage.nameMode = $('nameMode').value; if (an) { renderChart(); drawGuide(); } };
+$('keySel').onchange = async () => {
+  an.edit = { ...an.edit, key: $('keySel').value === '' ? null : +$('keySel').value };
+  renderChart(); drawGuide(); saveChart();
+};
+// 取り込んだコード譜があれば、それを使う（AIの分析に切り替えることもできる）
+$('source').value = localStorage.source || 'imported';
+function applySource() {
+  const imp = ai.imported, use = imp && $('source').value === 'imported';
+  $('sourceBox').hidden = !imp;
+  an = use ? { ...ai, key: imp.key || ai.key, pickup: imp.pickup, bars: imp.bars, chords: imp.chords, sections: imp.sections, usingImport: true }
+           : { ...ai, usingImport: false };
+  renderChart(); drawAll();
+}
+$('source').onchange = () => { localStorage.source = $('source').value; if (ai) applySource(); };
+$('importBtn').onclick = () => {
+  $('importError').hidden = true; $('importText').value = '';
+  $('importRemove').hidden = !ai?.imported;
+  $('importBox').showModal(); $('importText').focus();
+};
+$('importOk').onclick = async e => {
+  e.preventDefault();
+  if (!ai) return;
+  $('importOk').disabled = true;
+  $('importError').hidden = false; $('importError').className = 'sub'; $('importError').textContent = '取り込んでいます…';
+  try {
+    const r = await call(api('/import'), 'PUT', { text: $('importText').value });
+    ai.imported = r;
+    if (ai.edit?.sections) { ai.edit = { ...ai.edit, sections: null }; an.edit = ai.edit; saveChart(); }  // 前に直した区間より、取り込んだ区間を使う
+    $('source').value = localStorage.source = 'imported';
+    applySource();
+    $('importBox').close();
+    say(`「${r.source || 'コード譜'}」を取り込みました（${r.bar_count}小節）。AIの分析との根音の一致は ${r.agreement}% です。` + (r.agreement < 50 ? '一致が低いので、別の曲や別の録音のページかもしれません。' : '') + (r.modulations ? '途中で転調する曲ですが、キーは最初のものだけを使っています。' : ''));
+  } catch (err) { $('importError').className = 'error'; $('importError').textContent = err.message; $('importError').hidden = false; }
+  $('importOk').disabled = false;
+};
+$('importRemove').onclick = async () => {
+  try {
+    await call(api('/import'), 'DELETE');
+    ai.imported = null; applySource(); $('importBox').close(); say('取り込んだコード譜を削除しました。');
+  } catch (err) { $('importError').textContent = err.message; $('importError').hidden = false; }
+};
+async function saveChart() {
+  if (ai) ai.edit = an.edit; await call(api('/chart'), 'PUT', an.edit).catch(e => say('コード譜の変更を保存できませんでした。' + e.message, true)); }
+
+// 区間を直す
+$('editSec').onclick = () => { editing = !editing; $('editSec').setAttribute('aria-pressed', editing); $('editHelp').hidden = !editing; if (an) renderChart(); };
+$('editDone').onclick = () => $('editSec').click();
+function editSections(change) {
+  const list = sections().map(s => ({ ...s }));
+  change(list);
+  list.sort((a, b) => a.start - b.start);
+  an.edit = { ...an.edit, sections: list };
+  renderChart(); drawGuide(); saveChart();
+}
+function toggleBoundary(i) {
+  const t = an.bars[i][0];
+  editSections(list => {
+    const k = list.findIndex(s => Math.abs(s.start - t) < 0.01);
+    if (k > 0) list.splice(k, 1);
+    else if (k < 0) list.push({ start: t, name: 'その他' });
+  });
+}
+$('secAuto').onclick = () => { an.edit = { ...an.edit, sections: null }; renderChart(); drawGuide(); saveChart(); };
+
+// 小節・区間の移動
+function jumpBar(step) {
+  if (!an?.bars?.length) return seek(position() + step * 2);
+  const s = position(), i = findIndex(an.bars, s, b => b[0]);
+  const target = step < 0 && i >= 0 && s - an.bars[i][0] > 0.6 ? i : clamp(i + step, 0, an.bars.length - 1);
+  seek(an.bars[target][0] + 0.001);
+}
+function jumpSection(step) {
+  if (!an?.bars?.length) return;
+  const ranges = sectionRanges(), s = position(), i = findIndex(ranges, s, r => an.bars[r.first][0]);
+  const target = step < 0 && i >= 0 && s - an.bars[ranges[i].first][0] > 1.5 ? i : clamp(i + step, 0, ranges.length - 1);
+  seek(an.bars[ranges[target].first][0] + 0.001);
+}
+$('prevBar').onclick = () => jumpBar(-1); $('nextBar').onclick = () => jumpBar(1);
+$('prevSec').onclick = () => jumpSection(-1); $('nextSec').onclick = () => jumpSection(1);
+
+function tick() {
+  requestAnimationFrame(tick);
+  if (!tracks.length) return;
+  if (playing && loop && position() >= loop.end - 0.01) seek(loop.start);
+  if (playing && position() >= duration) { pause(); offset = 0; }
+  const s = position();
+  if (playing && !seeking) keepInView(s);
+  if (!seeking) $('seek').value = s;
+  $('time').textContent = `${fmt(seeking ? +$('seek').value : s)} / ${fmt(duration)}`;
+  $('lanes').style.setProperty('--ph', (s - view.start) / view.len * 100 + '%');
+  $('secStrip').style.setProperty('--sp', s / duration * 100 + '%');
+  if (an) showPosition(s);
+  if (playing) for (const a of analyser) {
+    a.getFloatTimeDomainData(samples);
+    if (samples.some(v => Math.abs(v) > 1)) clipUntil = performance.now() + 1500;
+  }
+  const text = performance.now() < clipUntil ? '音割れしています。全体の音量を下げてください（保存するときは自動で防ぎます）' : '';
+  if ($('clip').textContent !== text) $('clip').textContent = text;
+}
+
+$('play').onclick = () => playing ? pause() : play();
+$('seek').oninput = () => { seeking = true; };
+$('seek').onchange = async e => { await seek(+e.target.value); seeking = false; };
+$('master').oninput = changed;
+$('master').ondblclick = () => { $('master').value = 1; changed(); };
+$('reset').onclick = () => {
+  const isSplit = !$('unsplit').hidden;
+  for (const t of tracks) Object.assign(t.set, { volume: 1, pan: 0, mute: isSplit && t.file === 'ギター.wav', solo: false });
+  $('master').value = 1; changed();
+};
+document.addEventListener('keydown', e => {
+  const typing = ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.type !== 'checkbox' || document.querySelector('dialog[open]');
+  if ($('mix-tab').hidden || !tracks.length || typing) return;
+  if (e.code === 'Space' && !['BUTTON', 'A', 'SUMMARY'].includes(e.target.tagName)) { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const step = e.key === 'ArrowLeft' ? -1 : 1;
+    e.shiftKey ? jumpSection(step) : jumpBar(step);
+  }
+  else if (e.ctrlKey || e.altKey || e.metaKey) return;
+  else if (e.key === 'f' || e.key === 'F') addFlag();
+  else if (e.key === 'b' || e.key === 'B') backToFlag();
+  else if (/^[1-9]$/.test(e.key) && flags[+e.key - 1] != null) gotoFlag(flags[+e.key - 1]);
+});
+
+/* ---------- 保存とギターの3分割 ---------- */
+const lock = on => document.querySelectorAll('#mix-tab .bar > button, #mix-tab select, #guitar button').forEach(b => b.disabled = on);
+document.querySelectorAll('[data-export]').forEach(b => b.onclick = async () => {
+  lock(true); say('保存するファイルを作っています…');
+  try {
+    const r = await call(api('/export'), 'POST', { kind: b.dataset.export, settings: settings() });
+    const a = Object.assign(document.createElement('a'), { href: fileUrl(r.file, true), download: `${song}_${r.file}` });
+    document.body.append(a); a.click(); a.remove();
+    say(`保存しました。アプリ内の保管場所: ${r.folder}` + (r.gain_db < 0 ? `（音割れを防ぐため、全体を ${-r.gain_db} デシベル下げました）` : ''));
+  } catch (e) { say(e.message, true); }
+  lock(false);
+});
+let lastGraph = null;
+function drawPosition() {
+  const p = prepare($('posGraph'));
+  if (!p) return;
+  const [g, w, h] = p, top = Math.max(...lastGraph.graph), n = 41;
+  g.fillStyle = css('--line'); g.fillRect(0, h - 1, w, 1);
+  for (const i of [16, 25]) g.fillRect(i / n * w, 0, 1, h);
+  g.fillStyle = css('--wave');
+  lastGraph.graph.forEach((v, i) => { const y = Math.sqrt(v / top) * (h - 8); g.fillRect(i / n * w + 2, h - 1 - y, w / n - 4, y); });
+}
+async function loadPosition() {
+  $('guitarBox').dataset.loaded = '1'; $('posText').textContent = '定位を調べています…';
+  const id = loadId;
+  try {
+    const r = await call(api('/guitar-position'));
+    if (id !== loadId) return;
+    lastGraph = r; drawPosition();
+    const text = `左 ${r.left}%、中央 ${r.center}%、右 ${r.right}%`;
+    $('posGraph').setAttribute('aria-label', 'ギターの定位: ' + text);
+    const most = Math.max(r.left, r.center, r.right);
+    $('posText').textContent = `${text}。` + (most >= 97 ? '1か所に集まっているため、この曲は分けられません。' : most >= 85 ? '1か所にかなり集まっているため、分けても効果は小さそうです。' : '位置が分かれているため、パートごとに分けられる可能性があります。');
+  } catch (e) { $('posText').textContent = e.message; }
+}
+$('clickMake').onclick = async () => {
+  if (!an) return say('コードと小節の分析が終わってから、もう一度押してください。', true);
+  const fromImport = an.usingImport;
+  lock(true); say('クリックのトラックを作っています…');
+  try {
+    await saveNow();
+    await call(api('/click'), 'POST', { source: fromImport ? 'imported' : 'ai' });
+    await openSong(song, true);
+    say(`クリックのトラックを作りました（小節の頭は${fromImport ? '取り込んだコード譜' : 'AIの分析'}に合わせて高い音）。ほかのトラックと同じように音量やミュートを変えられます。`);
+  } catch (e) { say(e.message, true); }
+  lock(false);
+};
+$('clickRemove').onclick = async () => {
+  lock(true);
+  try { await saveNow(); await call(api('/click'), 'DELETE'); await openSong(song, true); say('クリックのトラックを消しました。'); } catch (e) { say(e.message, true); }
+  lock(false);
+};
+$('packMake').onclick = async () => {
+  lock(true); say('iPad 用のファイルを作っています（1分ほどかかります）…');
+  try {
+    await saveNow();
+    const r = await call(api('/pack'), 'POST', { flags });
+    const a = Object.assign(document.createElement('a'), { href: fileUrl(r.file, true), download: r.file });
+    document.body.append(a); a.click(); a.remove();
+    say(`iPad 用のファイル（${r.size_mb}MB）を保存しました。AirDrop や Box で iPad に送り、iPad の練習ページの「曲を追加」から読み込んでください。アプリ内の保管場所: ${r.folder}`);
+  } catch (e) { say(e.message, true); }
+  lock(false);
+};
+$('guitarBox').ontoggle = () => { if ($('guitarBox').open && !$('guitarBox').dataset.loaded) loadPosition(); };
+$('split').onclick = async () => {
+  lock(true); say('ギターを分けています…');
+  try {
+    await saveNow();
+    const r = await call(api('/split-guitar'), 'POST');
+    if (r.created) { await openSong(song, true); say('ギターを3つに分けました。元のギターは、二重に鳴らないようミュートしました。'); }
+    else say(`ギターの音がほぼ${r.where}だけにあるため、分けられませんでした。トラックは変更していません。`);
+  } catch (e) { say(e.message, true); }
+  lock(false);
+};
+$('unsplit').onclick = async () => {
+  lock(true);
+  try { await saveNow(); await call(api('/split-guitar'), 'DELETE'); await openSong(song, true); say('ギターを分ける前に戻しました。'); } catch (e) { say(e.message, true); }
+  lock(false);
+};
+
+/* ---------- パソコンなしで使う（iPad など） ---------- */
+// 曲は「iPad用に書き出す」で作ったファイル（.stempack）から、この端末の中のデータベースに入れて使う。
+// 音やコード譜はインターネットには送らない
+const SERVER_ONLY = 'この機能はパソコンのアプリでだけ使えます';
+let dbOpen = null;
+function idb() {
+  return dbOpen ||= new Promise((ok, ng) => {
+    const q = indexedDB.open('stem-practice', 1);
+    q.onupgradeneeded = () => { q.result.createObjectStore('songs', { keyPath: 'name' }); q.result.createObjectStore('files'); };
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => ng(q.error);
+  });
+}
+async function tx(stores, mode, fn) {
+  const db = await idb();
+  return new Promise((ok, ng) => {
+    const t = db.transaction(stores, mode);
+    const req = fn(...[].concat(stores).map(s => t.objectStore(s)));
+    t.oncomplete = () => ok(req instanceof IDBRequest ? req.result : undefined);
+    t.onerror = t.onabort = () => ng(t.error || new Error('保存できませんでした'));
+  });
+}
+const fileKey = (name, f) => name + '\n' + f;
+async function packFile(name, f) {
+  const b = await tx('files', 'readonly', s => s.get(fileKey(name, f)));
+  if (!b) throw new Error(label(f) + 'が見つかりません。曲を読み込み直してください');
+  return b;
+}
+async function local(path, method = 'GET', body) {
+  if (path === '/api/job') return { state: 'idle' };
+  const m = path.match(/^\/api\/songs(?:\/([^/?]+))?(\/[^?]*)?/);
+  if (!m) throw new Error(SERVER_ONLY);
+  if (!m[1]) {
+    const all = await tx('songs', 'readonly', s => s.getAll());
+    return all.sort((a, b) => (b.added || 0) - (a.added || 0)).map(s => ({ name: s.name, date: s.date }));
+  }
+  const name = decodeURIComponent(m[1]), sub = m[2] || '';
+  const s = await tx('songs', 'readonly', st => st.get(name));
+  if (!s) throw new Error('曲が見つかりません');
+  const put = () => tx('songs', 'readwrite', st => { st.put(s); });
+  if (!sub && method === 'GET') return { name, tracks: s.tracks.map(t => t.file), settings: s.settings || { master: 1, tracks: {} }, karaoke: null,
+    has_guitar: false, guitar_split: false, has_click: s.tracks.some(t => t.file === 'クリック.wav') };
+  if (!sub && method === 'DELETE') {
+    await tx(['songs', 'files'], 'readwrite', (a, b) => { a.delete(name); for (const t of s.tracks) b.delete(fileKey(name, t.file)); });
+    localStorage.removeItem('flags:' + name);
+    return { ok: true };
+  }
+  if (sub === '/settings' && method === 'PUT') { s.settings = body; await put(); return { ok: true }; }
+  if (sub === '/chords') return { ...s.chords, edit: s.edit || {}, imported: s.imported || null };
+  if (sub === '/chart' && method === 'PUT') { s.edit = body; await put(); return { ok: true }; }
+  throw new Error(SERVER_ONLY);
+}
+async function importPack(file) {
+  const head = new DataView(await file.slice(0, 16).arrayBuffer());
+  if (head.byteLength < 16 || new TextDecoder().decode(new Uint8Array(head.buffer, 0, 8)) !== 'STEMPACK')
+    throw new Error(`「${file.name}」は練習用のファイルではありません。パソコンのアプリの「iPad用に書き出す」で作ったファイル（.stempack）を選んでください`);
+  if (head.getUint32(8, true) !== 1) throw new Error('このファイルは新しい形式です。練習ページを最新にしてください');
+  const len = head.getUint32(12, true), start = 16 + len;
+  const meta = JSON.parse(new TextDecoder().decode(await file.slice(16, start).arrayBuffer()));
+  const blobs = [];
+  for (const t of meta.tracks) {
+    const b = file.slice(start + t.offset, start + t.offset + t.length);
+    if (b.size !== t.length) throw new Error('ファイルが途中で切れています。もう一度送り直してください');
+    blobs.push(new Blob([await b.arrayBuffer()], { type: t.type }));
+  }
+  const old = await tx('songs', 'readonly', st => st.get(meta.name));
+  const rec = { name: meta.name, date: meta.date, added: Date.now(), settings: meta.settings, chords: meta.chords, edit: meta.edit,
+    imported: meta.imported, tracks: meta.tracks.map(t => ({ file: t.file, type: t.type })) };
+  await tx(['songs', 'files'], 'readwrite', (a, b) => {
+    if (old) for (const t of old.tracks) b.delete(fileKey(old.name, t.file));
+    a.put(rec);
+    meta.tracks.forEach((t, i) => b.put(blobs[i], fileKey(meta.name, t.file)));
+  });
+  if (meta.flags?.length && !localStorage['flags:' + meta.name]) localStorage['flags:' + meta.name] = JSON.stringify(meta.flags);
+  return { name: meta.name, replaced: !!old };
+}
+$('packAdd').onclick = () => $('packFile').click();
+$('packFile').onchange = async () => {
+  const files = [...$('packFile').files];
+  $('packFile').value = '';
+  let last = null;
+  for (const f of files) {
+    $('loadStatus').textContent = `「${f.name}」を読み込んでいます…`;
+    try { const r = await importPack(f); last = r; }
+    catch (e) {
+      $('loadStatus').textContent = e.name === 'QuotaExceededError' ? 'この端末の空き容量が足りません。使わない曲を削除してから、もう一度お試しください' : e.message;
+      return;
+    }
+  }
+  if (!last) return;
+  navigator.storage?.persist?.().catch(() => {});  // 端末が勝手に消さないようにお願いする
+  await refreshSongs(last.name);
+  say(files.length > 1 ? `${files.length}曲を読み込みました。` : last.replaced ? `「${last.name}」を新しいものに入れ替えました。` : `「${last.name}」を追加しました。`);
+};
+$('lite').checked = localStorage.lite === '1';
+$('lite').onchange = () => { localStorage.lite = $('lite').checked ? '1' : '0'; location.reload(); };
+
+(async () => {
+  // パソコンのアプリから開いたときは今までどおり。つながらないとき（iPad 用に置いたページ）はこの端末の曲を使う
+  let server = false;
+  if (!new URLSearchParams(location.search).has('pack')) {
+    try { const r = await fetch('/api/job', { cache: 'no-store' }); server = r.ok && (r.headers.get('content-type') || '').includes('json'); } catch {}
+  }
+  if (server) {
+    // 画面を開き直したとき、分離の途中なら続きを表示する
+    call('/api/job').then(j => { if (j.state === 'busy') watchJob(); }).catch(() => {});
+    return;
+  }
+  STANDALONE = true;
+  document.body.classList.add('standalone');
+  document.querySelector('header h1').textContent = '練習';
+  showTab($('t-mix'));
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
