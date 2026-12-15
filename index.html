@@ -1683,10 +1683,14 @@ $('packMake').onclick = async () => {
   try {
     await saveNow();
     const r = await call(api('/pack'), 'POST', { flags, source: an?.usingImport === false ? 'ai' : 'imported' });
-    const a = Object.assign(document.createElement('a'), { href: fileUrl(r.file, true), download: r.file });
-    document.body.append(a); a.click(); a.remove();
+    if (!r.copied_to) {  // コピー先がないときだけ、ダウンロードとしても保存する
+      const a = Object.assign(document.createElement('a'), { href: fileUrl(r.file, true), download: r.file });
+      document.body.append(a); a.click(); a.remove();
+    }
     await openSong(song, true);
-    say(`iPad 用のファイル（クリック入り、${r.size_mb}MB）を保存しました。AirDrop や Box で iPad に送り、iPad の練習ページの「曲を追加」から読み込んでください。アプリ内の保管場所: ${r.folder}`);
+    if (r.copied_to) say(`iPad 用のファイル（クリック入り、${r.size_mb}MB）を ${r.copied_to} に保存しました。Box に送られたら、iPad の練習ページの「曲を追加」から Box のファイルを選んでください。`);
+    else if (r.copy_error) say(`iPad 用のファイルはダウンロードに保存しましたが、${r.copy_error}。`, true);
+    else say(`iPad 用のファイル（クリック入り、${r.size_mb}MB）を保存しました。AirDrop や Box で iPad に送り、iPad の練習ページの「曲を追加」から読み込んでください。アプリ内の保管場所: ${r.folder}`);
   } catch (e) { say(e.message, true); }
   lock(false);
 };
