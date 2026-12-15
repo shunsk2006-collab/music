@@ -982,12 +982,17 @@ $('nameMode').value = localStorage.nameMode || 'both';
 $('autoScroll').checked = localStorage.autoScroll !== '0';
 $('keySel').replaceChildren(new Option('自動', ''), ...FLAT.map((n, i) => new Option(`${FLAT_KEYS.includes(i) ? n : SHARP[i]}メジャー／${(FLAT_KEYS.includes(i) ? FLAT : SHARP)[(i + 9) % 12]}マイナー`, i)));
 
-const autoKey = () => an?.key ? (an.key.minor ? (an.key.tonic + 3) % 12 : an.key.tonic) : 0;
+// 転調する曲（取り込んだ譜面に転調の位置があるとき）は、その時刻のキーで数える
+let keyT = null;  // いま名前を付けているコードの時刻
+const keyAt = t => { const ks = an?.keys; if (!ks?.length || t == null) return an?.key; let k = ks[0]; for (const x of ks) if (x.start <= t + 0.05) k = x; return k; };
+const tonicOf = k => k ? (k.minor ? (k.tonic + 3) % 12 : k.tonic) : 0;
+const atKey = (c, fn) => { const o = keyT; keyT = c?.start ?? o; try { return fn(); } finally { keyT = o; } };
+const autoKey = () => tonicOf(keyAt(keyT));
 const keyTonic = () => an?.edit?.key ?? autoKey();   // 長調の主音。短調の曲は平行調で表す
 const names = () => FLAT_KEYS.includes(keyTonic()) ? FLAT : SHARP;
 const step = n => (n - keyTonic() + 12) % 12;
-const chordName = c => !c ? '–' : c.root == null ? 'N.C.' : names()[c.root] + c.quality + (c.bass != null ? '/' + names()[c.bass] : '');
-const degreeName = c => c?.root == null ? '' : DEGREE[step(c.root)] + c.quality + (c.bass != null ? '/' + DEGREE[step(c.bass)] : '');
+const chordName = c => !c ? '–' : c.root == null ? 'N.C.' : atKey(c, () => names()[c.root] + c.quality + (c.bass != null ? '/' + names()[c.bass] : ''));
+const degreeName = c => c?.root == null ? '' : atKey(c, () => DEGREE[step(c.root)] + c.quality + (c.bass != null ? '/' + DEGREE[step(c.bass)] : ''));
 const chordText = c => $('nameMode').value === 'degree' ? degreeName(c) || chordName(c) : chordName(c);
 const subText = c => $('nameMode').value === 'both' ? degreeName(c) : '';
 // コード名を書き込む。かっこ内のテンションは小さく右上に
@@ -1000,7 +1005,8 @@ function setChordLabel(el, text) {
 // 調の中での役割ごとに色を分ける（調の外の音から始まるコードは灰色）
 // コードの機能: T（トニック）, SD（サブドミナント）, D（ドミナント）, V2（セカンダリードミナント）, X（その他）
 // 長調の度数で判定する（短調の曲も平行長調の度数で表しているので、VIm はトニック）
-function chordFunction(c) {
+const chordFunction = c => atKey(c, () => chordFunctionIn(c));
+function chordFunctionIn(c) {
   if (c?.root == null) return 'X';
   const s = step(c.root), q = c.quality || '';
   const halfDim = /m7(♭5|-5)|ø/.test(q), dim = /^dim|°/.test(q), aug = /aug|\+/.test(q);
@@ -1036,7 +1042,7 @@ function family(q = '') {
 const SCALE = [0, 2, 4, 5, 7, 9, 11];
 const DIATONIC = { 0: ['maj', 'maj7', 'sus'], 2: ['min', 'sus'], 4: ['min', 'sus'], 5: ['maj', 'maj7', 'sus'],
                    7: ['maj', 'dom', 'sus'], 9: ['min', 'sus'], 11: ['hd', 'dim'] };
-const isDiatonic = c => (DIATONIC[step(c.root)] || []).includes(family(c.quality)) && (c.bass == null || SCALE.includes(step(c.bass)));
+const isDiatonic = c => atKey(c, () => (DIATONIC[step(c.root)] || []).includes(family(c.quality)) && (c.bass == null || SCALE.includes(step(c.bass))));
 const chordLabel = c => `${chordName(c)}（${degreeName(c)}）`;
 const DIATONIC_TEXT = {
   0: 'トニック（主和音）。落ち着く、帰ってきた響き',
@@ -1071,7 +1077,8 @@ function clicheRun(i) {  // ベースが半音ずつ下がる（上がる）流�
   return null;
 }
 // 構成音（度数と音名）。音名は度数に合わせて書く（A♯の長3度は C♯♯ など。分かりやすいよう、ふだんの書き方も添える）
-function chordTones(c) {
+const chordTones = c => atKey(c, () => chordTonesIn(c));
+function chordTonesIn(c) {
   const q = c.quality || '', f = family(q), base = q.replace(/\(.*\)/, '');
   const list = [['R', 0, 1]];
   const add = (lab, semi, deg) => { if (!list.some(x => x[0] === lab)) list.push([lab, semi, deg]); };
@@ -1110,7 +1117,8 @@ function chordTones(c) {
   });
 }
 const FUNC_JP = { T: 'T（トニック）', SD: 'SD（サブドミナント）', D: 'D（ドミナント）', V2: 'セカンダリードミナント', X: 'その他' };
-function openChordInfo(c, anchor) {
+const openChordInfo = (c, anchor) => atKey(c, () => openChordInfoIn(c, anchor));
+function openChordInfoIn(c, anchor) {
   const ex = explainChord(c), pop = $('chordPop');
   if (!ex) return;
   const fn = chordFunction(c);
@@ -1151,7 +1159,8 @@ $('chordNow').onclick = () => { const c = an && chordAt(position()); if (c?.root
 document.addEventListener('pointerdown', e => { if (!$('chordPop').hidden && !e.target.closest('#chordPop, .bt[data-ci] b, #chordNow')) closeChordInfo(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeChordInfo(); });
 
-function explainChord(c) {
+const explainChord = c => atKey(c, () => explainChordIn(c));
+function explainChordIn(c) {
   if (c?.root == null) return null;
   const i = chordIndex.get(c);
   if (i == null) return null;
@@ -1244,7 +1253,9 @@ function renderChart() {
   barIndex = beatIndex = secIndex = -2;
   chordIndex = new Map(an.chords.map((c, i) => [c, i]));
   $('keySel').value = an.edit?.key ?? '';
-  const k = an.key ? `${names()[an.key.tonic]}${an.key.minor ? 'マイナー' : 'メジャー'}` : '不明';
+  const keyLabel = x => `${(FLAT_KEYS.includes(tonicOf(x)) ? FLAT : SHARP)[x.tonic]}${x.minor ? 'マイナー' : 'メジャー'}`;
+  const k = an.keys?.length > 1 && an.edit?.key == null ? an.keys.map((x, i) => keyLabel(x) + (i ? `（${fmt(x.start)}〜）` : '')).join(' → ')
+    : an.key ? keyLabel(an.key) : '不明';
   $('chartMeta').textContent = `${an.usingImport ? '譜面' : '自動判定'}のキー: ${k}${an.bpm ? `　テンポ: 約${Math.round(an.bpm)}` : ''}`;
   $('chordNote').textContent = !an.chords.length ? 'コードを読み取れる音がありませんでした。'
     : (an.usingImport ? `取り込んだコード譜を表示しています（音源との位置合わせは自動です）。` : 'コードと区間は自動で推定したものなので、間違っていることがあります。') + '小節を押すと、その場所に移動します。キーボードの左右の矢印で小節、シフトキーを押しながらで区間を移動できます。';
@@ -1495,7 +1506,7 @@ $('source').value = localStorage.source || 'imported';
 function applySource() {
   const imp = ai.imported, use = imp && $('source').value === 'imported';
   $('sourceBox').hidden = !imp;
-  an = use ? { ...ai, key: imp.key || ai.key, pickup: imp.pickup, bars: imp.bars, chords: imp.chords, sections: imp.sections, beats: imp.beats || ai.beats, usingImport: true }
+  an = use ? { ...ai, key: imp.key || ai.key, pickup: imp.pickup, bars: imp.bars, chords: imp.chords, sections: imp.sections, beats: imp.beats || ai.beats, keys: imp.keys, usingImport: true }
            : { ...ai, usingImport: false };
   renderChart(); drawAll();
 }
@@ -1518,7 +1529,7 @@ $('importOk').onclick = async e => {
     applySource();
     $('importBox').close();
     if (r.click_updated) await openSong(song, true);  // 作り直したクリックを読み込む
-    say(`「${r.source || 'コード譜'}」を取り込みました（${r.bar_count}小節）。AIの分析との根音の一致は ${r.agreement}% です。` + (r.agreement < 50 ? '一致が低いので、別の曲や別の録音のページかもしれません。' : '') + (r.modulations ? '途中で転調する曲ですが、キーは最初のものだけを使っています。' : '')
+    say(`「${r.source || 'コード譜'}」を取り込みました（${r.bar_count}小節）。AIの分析との根音の一致は ${r.agreement}% です。` + (r.agreement < 50 ? '一致が低いので、別の曲や別の録音のページかもしれません。' : '') + (r.modulations ? '途中で転調する曲なので、転調した所からキーを切り替えて数えます。' : '')
       + (r.covered != null && r.covered < 0.6 ? '音源の一部にしか位置を合わせられませんでした。録音の長さや版が違うかもしれません。' : '')
       + (r.gaps ? `途中で `+r.gaps+` か所、録音の時間のずれ（止まった・飛んだ所）を見つけて合わせました。` : '')
       + (r.click_updated ? 'クリックも新しい譜面に合わせて作り直しました。' : ''));
