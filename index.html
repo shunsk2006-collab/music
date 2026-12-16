@@ -503,12 +503,14 @@ async function watchJob() {
     try { j = await call('/api/job'); } catch (e) { j = { state: 'error', message: e.message }; }
     if (j.state === 'busy') {
       jobShow(`${j.message}… ${Math.round(j.progress * 100)}%（${fmt((Date.now() - began) / 1000)} 経過）`, j.progress);
+      if (j.from) say(`フォルダーに届いた「${j.from}」を分離しています… ${Math.round(j.progress * 100)}%`);
       await new Promise(r => setTimeout(r, 700));
       continue;
     }
     jobRunning = false; $('start').disabled = !file;
-    if (j.state === 'error') return jobShow(j.message, 0, true);
+    if (j.state === 'error') { if (j.from) say(`フォルダーに届いた「${j.from}」を分離できませんでした: ${j.message}`, true); return jobShow(j.message, 0, true); }
     jobShow(`「${j.song}」を分離しました。`, 1);
+    if (j.from) say(`フォルダーに届いた曲を「${j.song}」として分離しました${j.message.replace('完了しました', '')}。`);
     $('jobOpen').hidden = false;
     $('jobOpen').onclick = () => openNew(j.song);
     if (!$('split-tab').hidden) openNew(j.song); else refreshSongs(song, true);
@@ -1862,6 +1864,8 @@ $('lite').onchange = () => { localStorage.lite = $('lite').checked ? '1' : '0'; 
   if (server) {
     // 画面を開き直したとき、分離の途中なら続きを表示する
     call('/api/job').then(j => { if (j.state === 'busy') watchJob(); }).catch(() => {});
+    // Box などのフォルダーに入れた曲の分離が始まったら、画面にも出す
+    setInterval(() => { if (!jobRunning && !document.hidden) call('/api/job').then(j => { if (j.state === 'busy' && j.from && !jobRunning) watchJob(); }).catch(() => {}); }, 8000);
     return;
   }
   STANDALONE = true;
